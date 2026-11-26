@@ -1135,3 +1135,55 @@ button,[data-dt],[data-n],[data-c],.shd,.cov,.dtd{touch-action:manipulation}
 .fr .tm,.hct .pill,.wk div,nav button{white-space:nowrap}
 .hct .pill{height:auto;min-height:34px}
 nav button{min-width:0}
+
+/* ===== 0.18.3 KONTRAST DÜZELTMESİ (26 Kasım 2026) =====
+   Sorun: koyu üst bant için yazılmış beyaz yazı stili açık zeminde kullanılmıştı (Mevcut/Yeni program seçici: 1.04:1), altın üstünde beyaz yazı (2.7:1),
+   geçmiş öğelerin saydamlığı (.4-.5) yazıyı okunmaz yapıyordu. Çözüm: renk belirteçleri — --abg/--atx: dolgu üstü yazı; --ginkt: altın METİN/simge rengi
+   (açık zeminde koyu, koyu zeminde açık). Altın DOLGU ve çizgiler aynı kalır. Denetim: 03_Testler\gercek_veri_betikleri\app_kontrast_denetimi.py (eşik: metin 4.5, büyük 3). */
+:root{--abg:#C8932B;--atx:#13244A;--ginkt:#8F6410}
+:root[data-ac=mavi]{--abg:#2A78C4;--atx:#fff;--ginkt:#1F6BB8}
+:root[data-ac=yesil]{--abg:#1F8059;--atx:#fff;--ginkt:#17734F}
+:root[data-ac=mor]{--abg:#6A4BD0;--atx:#fff;--ginkt:#6246C4}
+:root[data-ac=kirmizi]{--abg:#C23E30;--atx:#fff;--ginkt:#B8392B}
+@media(prefers-color-scheme:dark){
+:root:not([data-th=light]){--ginkt:#E3B04B;--goldt:#E3B04B}
+:root:not([data-th=light])[data-ac=mavi]{--ginkt:#7DBBF5}
+:root:not([data-th=light])[data-ac=yesil]{--ginkt:#55CFA2}
+:root:not([data-th=light])[data-ac=mor]{--ginkt:#B5A3FF}
+:root:not([data-th=light])[data-ac=kirmizi]{--ginkt:#F08A80}}
+:root[data-th=dark]{--ginkt:#E3B04B;--goldt:#E3B04B}
+:root[data-th=dark][data-ac=mavi]{--ginkt:#7DBBF5}
+:root[data-th=dark][data-ac=yesil]{--ginkt:#55CFA2}
+:root[data-th=dark][data-ac=mor]{--ginkt:#B5A3FF}
+:root[data-th=dark][data-ac=kirmizi]{--ginkt:#F08A80}
+/* Mevcut program / Yeni program seçici (Programım, Okul programı, Şube programı): açık zeminde okunur */
+#pgt{gap:22px}
+#pgt button{color:color-mix(in srgb,var(--tx) 72%,var(--paper));font-weight:600;border-bottom-width:3px}
+#pgt button.on{color:var(--tx);font-weight:700;border-color:var(--gold)}
+/* altın/vurgu dolgu üstü yazı */
+.who .av,.cpr .av,.bt2,.tl2 .im b,.okta thead th.now{background:var(--abg);color:var(--atx)}
+.bt2[disabled]{opacity:1;background:color-mix(in srgb,var(--tx) 9%,var(--surf));color:color-mix(in srgb,var(--tx) 72%,var(--surf))}
+/* altın METİN / simge */
+.gsat i,.tt>.hd.on b{color:var(--ginkt)}
+.gch .chv,.ach .chv{color:color-mix(in srgb,var(--c,var(--ginkt)) 82%,var(--tx))}
+.gch em{color:color-mix(in srgb,var(--c) 82%,var(--tx))}
+/* geçmiş (bitmiş) öğeler: saydamlık .4-.5 idi → .72; ikincil (soluk) metin tam koyuluğa çekilir (görünüm "bitti" hissini korur, yazı okunur) */
+.fr.past,.gk.past,.gt.past,.gr.past,.ar.past,.gv.past,.cr.past,.dial .ar.past,.gzs-b.past,.gzo-k.past,.kdy .kdb.pt{opacity:.72;--mut:var(--tx)}
+.gk.past .k,.gt.past .k,.gv.past .k{color:var(--tx)}
+/* menü başlıkları, üst bant ince yazılar, slayt etiketleri */
+.cgr{opacity:1;color:color-mix(in srgb,var(--tx) 72%,var(--surf))}
+.who span{opacity:1;color:rgba(255,255,255,.82)}
+.hsl .ey2{color:color-mix(in srgb,var(--c,var(--gold)) 70%,#fff)}
+.tt>.em{color:color-mix(in srgb,var(--tx) 68%,var(--surf))}
+
+/* 0.18.3 (devam): Şerit/Odak çubuklarında "diğer" dolgusu, koyu temada geçmiş çubuklar, slayt sayacı, teneffüs etiketi */
+:root{--k-oth:#667389}
+@media(prefers-color-scheme:dark){:root:not([data-th=light]) .gzs-b.past,:root:not([data-th=light]) .gzo-k.past{opacity:.9}}
+:root[data-th=dark] .gzs-b.past,:root[data-th=dark] .gzo-k.past{opacity:.9}
+.hcnt{opacity:.74}
+.ey.br{color:#8FE0D2}
+/* 0.18.3 (devam 2): vurgu rengi değişince "şimdi" etiketleri ve slayt "Teneffüs" etiketi */
+.gzs-n b,.gzo-k.now{background:var(--abg);color:var(--atx)}
+:root[data-ac] .hs .ey.br{color:#8FE0D2}
+/* 0.18.3 (devam 3): seçici kenara yapışmasın; büyük yazıda sığmazsa alt satıra geçsin */
+#pgt{padding:0 18px;flex-wrap:wrap;row-gap:4px}

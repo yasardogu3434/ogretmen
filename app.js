@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.2'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.18.3'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -176,7 +176,7 @@
   function donemSec(d, ds) { return (d && gelGecerli(d.gelecek) && ds >= d.gelecek.bas) ? d.gelecek : d; }
   function pgTog(y) {
     var b = gelBas(y); if (!b) return '';
-    return '<div class="tabs" id="pgt" style="margin:0 0 12px"><button type="button" data-pg="0"' + (PG === 0 ? ' class="on"' : '') + '>Mevcut program</button><button type="button" data-pg="1"' + (PG === 1 ? ' class="on"' : '') + '>Yeni program · ' + esc(gunAy(b)) + '</button></div>';
+    return '<div class="tabs" id="pgt" role="tablist" style="margin:0 0 12px"><button type="button" role="tab" aria-selected="' + (PG === 0) + '" data-pg="0"' + (PG === 0 ? ' class="on"' : '') + '>Mevcut program</button><button type="button" role="tab" aria-selected="' + (PG === 1) + '" data-pg="1"' + (PG === 1 ? ' class="on"' : '') + '>Yeni program · ' + esc(gunAy(b)) + '</button></div>';
   }
   function programVar(y, ds) { var p = donemSec(kisisel(y, 'program'), donemDs(y, ds)); return (p && p.matris && typeof p.matris === 'object') ? p : null; }
   function hucreAl(y, wd, no, ds) { var p = programVar(y, ds); if (!p) return null; var g = p.matris[String(wd)]; return g ? hucre(g[String(no)]) : null; }
