@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.4'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.18.5'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -1740,7 +1740,7 @@
   function payCiz(o, bit) {
     var W = o.W || 1080, S = o.S || 1, M = 36, tw = W - 2 * M, ust = 196, hh = 60, rh = o.rh || 96, n = o.sat.length, nsut = o.sut.length;
     var ws = o.w || o.sut.map(function () { return 1; }), tp = 0, i, j; ws.forEach(function (a) { tp += a; });
-    var H = o.H || (ust + hh + n * rh + (o.not ? 56 : 0) + 78);
+    var H = o.H || (ust + hh + n * rh + (o.reh ? 48 : 0) + (o.not ? 56 : 0) + 78);
     var cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; var x = cv.getContext('2d'); if (S !== 1) x.scale(S, S);
     function bitti(img) {
       x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, W, H);
@@ -1775,6 +1775,7 @@
       for (i = 0; i <= n + 1; i++) { var yy = y0 + (i === 0 ? 0 : hh + (i - 1) * rh); x.beginPath(); x.moveTo(M, yy); x.lineTo(M + tw, yy); x.stroke(); }
       for (j = 0; j <= nsut; j++) { x.beginPath(); x.moveTo(cx[j], y0); x.lineTo(cx[j], y0 + hh + n * rh); x.stroke(); }
       var fy = y0 + hh + n * rh;
+      if (o.reh) { x.fillStyle = '#13244A'; x.fillText(payMetin(x, o.reh, W - 2 * M, 24, '700'), M, fy + 40); fy += 48; }
       if (o.not) { x.fillStyle = '#5A6985'; x.fillText(payMetin(x, o.not, W - 2 * M, 22, '500'), M, fy + 40); fy += 56; }
       x.fillStyle = '#5A6985'; x.fillText(payMetin(x, 'Yaşar Doğu Öğretmen', 500, 22, '600'), M, fy + 52);
       x.textAlign = 'right'; x.fillText(o.tarih || '', W - M, fy + 52); x.textAlign = 'left';
@@ -1846,6 +1847,7 @@
         var sn = d.siniflar[so ? SO.s : OK.s]; if (!sn) return;
         o = { baslik: String(sn.ad) + ' haftalık ders programı', alt: 'Ders ve öğretmen', sat: payHaftaTablo(C, 0, function (g, i) { var c = okHuc(d, sn, g, i); return c ? [c.ders, okKisa(c.ogr) + (c.co ? ' · ' + okKisa(c.co) : '')] : null; }, say) };
         dosya = 'program-' + (okAra(sn.ad) || 'sube') + '.png';
+        var rgo = okOgrDizin(d).rs[String(sn.ad)]; if (rgo) o.reh = 'Sınıf rehber öğretmeni: ' + rgo;
       } else {
         var X = so ? null : okOgrDizin(d), nm = so ? SOG.ogr : X.adlar[OK.o]; if (nm == null) return; var m = so ? ogrHaf(d, nm) : X.m[nm];
         o = { baslik: nm, alt: 'Haftalık ders programı', sat: payHaftaTablo(C, 0, function (g, i) { var c = m[g] && m[g][i]; return c ? [c.sinif, c.ders] : null; }, say) };
@@ -1871,7 +1873,7 @@
     } else return;
     o.okul = okul; o.tarih = payTarih(C); o.not = 'Yalnız ders ve nöbet bilgisi içerir.';
     var bt = o.baslik;
-    if (pdf) { o.W = 1754; o.H = 1240; o.S = 2; o.jpeg = true; o.rh = Math.max(60, Math.min(150, Math.floor((1240 - 196 - 60 - 56 - 78) / Math.max(1, o.sat.length)))); dosya = dosya.replace(/\.png$/, '.pdf'); }
+    if (pdf) { o.W = 1754; o.H = 1240; o.S = 2; o.jpeg = true; o.rh = Math.max(60, Math.min(150, Math.floor((1240 - 196 - 60 - (o.reh ? 48 : 0) - 56 - 78) / Math.max(1, o.sat.length)))); dosya = dosya.replace(/\.png$/, '.pdf'); }
     payCiz(o, function (blob) {
       if (!blob) { return; }
       if (pdf) {

@@ -95,7 +95,7 @@ nav button{flex:1;border:0;background:none;font:inherit;display:flex;flex-direct
 
 textarea#nt{width:100%;min-height:96px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;font-size:15.5px;color:var(--tx);background:var(--paper);resize:none;margin-top:12px}
 .dtr{display:flex;gap:8px}.dtr input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;font-size:15px;color:var(--tx);background:var(--paper)}
-.fin3{display:block;width:100%;margin-top:10px;border:1.5px solid var(--ink);background:none;color:var(--ink);font:inherit;font-weight:650;padding:13px 0;border-radius:14px;cursor:pointer}
+.fin3{display:block;width:100%;margin-top:10px;border:1.5px solid var(--tx);background:none;color:var(--tx);font:inherit;font-weight:650;padding:13px 0;border-radius:14px;cursor:pointer}
 .tt>.hn::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--gold)}
 .tt>div[data-c]{cursor:pointer}
 .nerr{color:#B3392C;font-size:13px;min-height:16px;margin-top:6px}
@@ -1208,3 +1208,7 @@ nav button{min-width:0}
 #yssr{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 14px;border-radius:12px;background:var(--goldsoft);color:var(--goldt);font-size:13px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 #yssr span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #yssr button{flex:none;border:0;border-radius:9px;padding:8px 14px;font:inherit;font-weight:800;color:var(--goldt);background:var(--surf);box-shadow:inset 0 0 0 1px var(--goldt)}
+
+/* 0.18.5: koyu/siyah temada "Bu cihazdan çık" okunur kırmızı */
+@media(prefers-color-scheme:dark){:root:not([data-th=light]) .fin2{color:#F08A80}}
+:root[data-th=dark] .fin2{color:#F08A80}
