@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.3'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.18.4'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -1494,9 +1494,23 @@
         [h.ogr, h.co].forEach(function (n) { if (n && m[n]) { (m[n][gi] = m[n][gi] || [])[hi] = { sinif: String(sn.ad), ders: h.ders }; } });
       }
     });
-    OKC = { d: d, m: m, adlar: Object.keys(m).sort(function (a, b) { return a.localeCompare(b, 'tr'); }) };
+    // Rehber öğretmen: şubenin "Reh." / "Rehberlik…" dersine giren öğretmen. Birden çok öğretmen ya da hiç yoksa gösterilmez (yanlış bilgi verilmez).
+    var rs = Object.create(null), ro = Object.create(null);
+    d.siniflar.forEach(function (sn) {
+      if (!sn) return; var k = Object.create(null), n = 0;
+      for (var gi = 0; gi < 5; gi++) for (var hi = 0; hi < 12; hi++) { var h = okHuc(d, sn, gi, hi); if (h && h.ogr && okAra(h.ders).indexOf('reh') === 0 && !k[h.ogr]) { k[h.ogr] = 1; n++; } }
+      if (n === 1) { var o = Object.keys(k)[0]; rs[String(sn.ad)] = o; (ro[o] = ro[o] || []).push(String(sn.ad)); }
+    });
+    OKC = { d: d, m: m, adlar: Object.keys(m).sort(function (a, b) { return a.localeCompare(b, 'tr'); }), rs: rs, ro: ro };
     return OKC;
   }
+  function okRehMetin(X, n) { var l = X.ro && X.ro[n]; return l && l.length ? ' · ' + l.join(', ') + ' rehberi' : ''; }
+  // Teneffüste / ilk dersten önce: sıradaki ders saatinin sırası (yoksa -1). Ders sırasında -1.
+  function okSonraki(C, z) {
+    if (z.gi < 0 || z.hi >= 0 || C.gb.tip !== 'ders') return -1;
+    var sa = okSaatler(C); for (var i = 0; i < sa.length; i++) if (mdk(sa[i][1]) * 60 > C.T) return i; return -1;
+  }
+  function okGeriSay(C, nx) { var sa = okSaatler(C), k = sa[nx] ? Math.ceil((mdk(sa[nx][1]) * 60 - C.T) / 60) : 0; return k > 0 ? k + ' dk sonra' : 'başlıyor'; }
   function okKisa(n) { var p = String(n || '').trim().split(/\s+/).filter(Boolean); return p.length < 2 ? (p[0] || '') : p[0].charAt(0) + '. ' + p[p.length - 1]; }
   function okAnh(s) { return String(s || '').toLocaleUpperCase('tr-TR').replace(/[^A-Z0-9ÇĞİÖŞÜ]/g, ''); }
   function okZaman(C) {
@@ -1543,7 +1557,8 @@
   }
   function okSubeHaf(C, d, z) {
     var sn = d.siniflar[OK.s], say = okSaatSay(d), sa = okSaatler(C);
-    var h = '<div class="okw">' + okGeri(String(sn.ad), 'Haftalık ders programı') + '<div class="okt"><table class="okta okh"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var rg = okOgrDizin(d).rs[String(sn.ad)];
+    var h = '<div class="okw">' + okGeri(String(sn.ad), 'Haftalık ders programı' + (rg ? ' · Rehber öğretmen: ' + rg : '')) + '<div class="okt"><table class="okta okh"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
     for (var i = 0; i < say; i++) {
       h += '<tr><th class="st">' + (i + 1) + '<small>' + (sa[i] ? esc(sa[i][1]) : '') + '</small></th>';
       for (var g = 0; g < 5; g++) {
@@ -1556,19 +1571,23 @@
   }
   function okOgrListe(C, d, z) {
     var X = okOgrDizin(d);
-    var B = okBos(C, d, z, X), h = '<div class="okw">' + okAraKutu('Öğretmen adı ara') + '<div class="rows okl">';
+    var B = okBos(C, d, z, X), nx = okSonraki(C, z), sa = okSaatler(C), serit = '';
+    if (z.gi >= 0 && z.hi >= 0) serit = '<div class="okdr okd"><span>' + (z.hi + 1) + '. ders</span><span>' + (sa[z.hi] ? esc(sa[z.hi][1]) + '–' + esc(sa[z.hi][2]) : '') + '</span></div>';
+    else if (nx >= 0) serit = '<div class="okdr okt2"><span>' + (nx > 0 ? 'Teneffüs · ' : '') + (nx + 1) + '. ders</span><b id="oksay">' + okGeriSay(C, nx) + '</b></div>';
+    var h = '<div class="okw">' + okAraKutu('Öğretmen adı ara') + serit + '<div class="rows okl">';
     X.adlar.forEach(function (n, ix) {
-      var m = X.m[n], top = 0, kim = '';
+      var m = X.m[n], top = 0, sag = '';
       m.forEach(function (g) { if (g) g.forEach(function (c) { if (c) top++; }); });
-      if (z.gi >= 0 && z.hi >= 0 && m[z.gi] && m[z.gi][z.hi]) kim = m[z.gi][z.hi].sinif;
-      h += '<div class="rw okr" data-q="' + esc(okAra(n)) + '" data-ok="o:' + ix + '"><div class="a"><b>' + esc(n) + '</b><span class="s">' + top + ' ders/hafta</span></div><span class="z">' + (kim ? '<i class="okn">şimdi ' + esc(kim) + '</i>' : '') + '</span></div>';
+      if (z.gi >= 0 && z.hi >= 0 && m[z.gi] && m[z.gi][z.hi]) sag = '<i class="okn">şimdi ' + esc(m[z.gi][z.hi].sinif) + '</i>';
+      else if (nx >= 0) { var c = m[z.gi] && m[z.gi][nx]; if (c) sag = '<i class="okn nx">→ ' + esc(c.sinif) + '</i>'; else if (okDurum(m, z.gi, nx) === 'okulda') sag = '<i class="okbs">sonraki ders boş</i>'; }
+      h += '<div class="rw okr" data-q="' + esc(okAra(n)) + '" data-ok="o:' + ix + '"><div class="a"><b>' + esc(n) + '</b><span class="s">' + top + ' ders/hafta' + esc(okRehMetin(X, n)) + '</span></div><span class="z">' + sag + '</span></div>';
     });
     return h + '</div>' + B.alt + B.ust + '</div>';
   }
   function okOgrHaf(C, d, z) {
     var X = okOgrDizin(d), n = X.adlar[OK.o], m = X.m[n] || [], say = okSaatSay(d), sa = okSaatler(C), top = 0;
     m.forEach(function (g) { if (g) g.forEach(function (c) { if (c) top++; }); });
-    var h = '<div class="okw">' + okGeri(n, top + ' ders/hafta') + '<div class="okt"><table class="okta okh"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var h = '<div class="okw">' + okGeri(n, top + ' ders/hafta' + okRehMetin(X, n)) + '<div class="okt"><table class="okta okh"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
     for (var i = 0; i < say; i++) {
       h += '<tr><th class="st">' + (i + 1) + '<small>' + (sa[i] ? esc(sa[i][1]) : '') + '</small></th>';
       for (var g = 0; g < 5; g++) {
@@ -1591,7 +1610,7 @@
   function okulTick(C) {
     if (TAB !== 4 || (PR !== 2 && PR !== 3)) return;
     var e = $('okl'); if (!e) return;
-    var z = okZaman(C); if (e.getAttribute('data-k') === z.gi + ':' + z.hi + ':' + C.gb.ds) return;
+    var z = okZaman(C); if (e.getAttribute('data-k') === z.gi + ':' + z.hi + ':' + C.gb.ds) { var gs = $('oksay'), nx = okSonraki(C, z); if (gs && nx >= 0) { var t = okGeriSay(C, nx); if (gs.textContent !== t) gs.textContent = t; } return; }
     var w = document.querySelector('#okl .okt'), sl = w ? w.scrollLeft : 0;
     render(); w = document.querySelector('#okl .okt'); if (w) w.scrollLeft = sl;
   }
@@ -3347,7 +3366,23 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if (GIZLENDI && Date.now() - GIZLENDI > 30000) { HI = 0; HSON = HLAST = Date.now(); HFX = false; }
     GIZLENDI = 0;
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !kilit) { render(); if (Date.now() - sonYenileme > 60000) yenile(false); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !kilit) { render(); if (Date.now() - sonYenileme > 60000) yenile(false); } if (!document.hidden) surumDenetle(true); });
+  // Yeni sürüm denetimi (0.18.4): config.js ağdan okunur; SURUM bu dosyanınkinden farklıysa yeni sürüm yayımlanmıştır.
+  // Öne gelişte (kullanıcı henüz bir şeye dokunmamışken) sayfa yenilenir; açıkken yalnız şerit gösterilir, veri kaybı olmaz.
+  var SURUM_SON = 0;
+  function surumDenetle(oneGeldi) {
+    if (navigator.onLine === false || Date.now() - SURUM_SON < 60000) return; SURUM_SON = Date.now();
+    fetch('config.js?s=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = /SURUM\s*:\s*'([^']+)'/.exec(t || ''); if (!m || m[1] === APP_SURUM) return;
+      if (oneGeldi && !kilit) { location.reload(); return; }
+      if ($('yssr')) return;
+      var e = document.createElement('div'); e.id = 'yssr'; e.setAttribute('role', 'status');
+      e.innerHTML = '<span>Uygulamanın yeni sürümü hazır (' + esc(m[1]) + ')</span><button type="button">Yenile</button>';
+      e.querySelector('button').onclick = function () { location.reload(); };
+      document.body.appendChild(e);
+    }, function () {});
+  }
+  setInterval(function () { if (!document.hidden) surumDenetle(false); }, 5 * 60000);
   window.addEventListener('online', function () { if (!kilit) yenile(false); });
   window.addEventListener('offline', function () { durum.ag = 'cevrimdisi'; if (!kilit) render(); });
 
