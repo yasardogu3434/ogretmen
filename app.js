@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.5'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.18.6'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -943,7 +943,7 @@
     return '<div class="dial kdy" id="gs" data-bg="' + (bugun ? 1 : 0) + '">' + sv + '<div class="dc"><span class="dk">' + (bugun ? '' : 'Ders programı') + '</span><b class="dn d">' + (bugun ? '' : les.length + ' ders') + '</b><span class="dd">' + (bugun ? '' : esc(ilk.r[2] + ' – ' + son.r[3])) + '</span></div></div>' + lej;
   }
   // ---- 0.14.0 Günüm: yeni gösterimler (Şerit, Hat, Gün takvimi, Odak)
-  var GV_GECERLI = ['a', 'b', 'v', 'd', 'e', 'f', 'g', 'h'];
+  var GV_GECERLI = ['b', 'v', 'd', 'e', 'f', 'g', 'h'];
   function gvDeger() { var v = oku(K.gun); return GV_GECERLI.indexOf(v) >= 0 ? v : 'v'; }
   function gvAyarAc() {
     AYOP.gor = true; ayarAc();
@@ -1097,11 +1097,8 @@
       });
       return hv + '<div class="gnd" aria-hidden="true"><i></i></div></div>';
     }
-    if (st === 'b') return '<div class="glist" id="gs" data-bg="' + (bugun ? 1 : 0) + '">' + les.map(function (x) {
+    return '<div class="glist" id="gs" data-bg="' + (bugun ? 1 : 0) + '">' + les.map(function (x) {
       return '<button type="button" class="gx gr' + (x.m ? ' my' : (planli ? ' bos' : '')) + (x.cv ? ' cv' : '') + '" data-s="' + mdk(x.r[2]) * 60 + '" data-e="' + mdk(x.r[3]) * 60 + '" data-dt="ak:' + ds + ':' + x.ri + '"><span class="tm">' + esc(x.r[2]) + '</span><span class="a"><b>' + x.no + '. ders</b>' + (x.cv ? '<span class="tg2">doldurma</span>' : '') + '<span class="k"></span></span><span class="c"' + (x.m ? kdA(x.m.sinif) : '') + '>' + gunSinif(x, planli) + '</span><i class="pb"><u></u></i></button>';
-    }).join('') + '</div>';
-    return '<div class="ggrid" id="gs" data-bg="' + (bugun ? 1 : 0) + '">' + les.map(function (x) {
-      return '<button type="button" class="gx gt' + (x.m ? ' my' : (planli ? ' bos' : '')) + (x.cv ? ' cv' : '') + '" data-s="' + mdk(x.r[2]) * 60 + '" data-e="' + mdk(x.r[3]) * 60 + '" data-dt="ak:' + ds + ':' + x.ri + '"><span class="n">' + x.no + '. ders</span><b class="d">' + esc(x.r[2]) + '</b><span class="c"' + (x.m ? kdA(x.m.sinif) : '') + '>' + gunSinif(x, planli) + '</span>' + (x.cv ? '<span class="tg2">doldurma</span>' : '') + '<span class="k"></span><i class="pb"><u></u></i></button>';
     }).join('') + '</div>';
   }
 
@@ -2377,24 +2374,48 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   // ================= ÇİZİM =================
   var CTX = null, seenTimer = null;
   function gorunurMu(C) { return !yayinKapali(C); }
-  // ---- 0.14.1: Ayarlar'dayken geri tuşu uygulamadan çıkarmaz, geldiğin ekrana döner (yalnız Ayarlar)
+  // ---- 0.18.6 GERİ TUŞU (Android): (1) açık katman kapanır (ayrıntı, alt sayfa, çekmece) → (2) Ayarlar/Hesap'taysan geldiğin ekrana döner → (3) başka bölümdeysen ana ekrana döner → (4) ana ekranda geri = çıkış.
+  // Geçmiş BİRİKMEZ: ana ekran dışındayken/katman açıkken en çok TEK koruma kaydı bulunur; ana ekranda hiç yoktur (geri doğrudan çıkar).
   var AYG = { da: false, onc: { t: 0, ps: 0, pr: 0 }, son: { t: 0, ps: 0, pr: 0 } };
   function aygGecis() {
     var ayDa = (TAB === 4 && PR === 1);
-    if (ayDa && !AYG.da) {
-      AYG.da = true; AYG.onc = { t: AYG.son.t, ps: AYG.son.ps, pr: AYG.son.pr };
-      try { history.pushState({ ay: 1 }, ''); } catch (e) {}
-    } else if (!ayDa && AYG.da) {
-      AYG.da = false;
-      try { if (history.state && history.state.ay) history.back(); } catch (e2) {}
-    }
+    if (ayDa && !AYG.da) { AYG.da = true; AYG.onc = { t: AYG.son.t, ps: AYG.son.ps, pr: AYG.son.pr }; }
+    else if (!ayDa && AYG.da) AYG.da = false;
     if (!ayDa) AYG.son = { t: TAB, ps: PS, pr: PR };
   }
+  var GERI = { g: false, yok: 0 };
+  try { GERI.g = !!(history.state && history.state.g); } catch (e) {}
+  function acikMi(id) { var x = $(id); return !!(x && x.classList.contains('on')); }
+  function geriGerek() { return TAB !== 0 || acikMi('cek') || acikMi('shd') || acikMi('dt'); }
+  function geriKur() {
+    var gerek = geriGerek();
+    try {
+      if (gerek && !GERI.g) { history.pushState({ g: 1 }, ''); GERI.g = true; }
+      else if (!gerek && GERI.g) {
+        GERI.g = false;
+        if (history.state && history.state.g) { GERI.yok++; history.back(); setTimeout(function () { GERI.yok = 0; }, 700); }
+      }
+    } catch (e) {}
+  }
+  function geriAdim() {
+    var sc = $('scr');
+    if (acikMi('dt') || DT.acik) { dtKapat(); return; }
+    if (acikMi('shd')) { kapat(); return; }
+    if (acikMi('cek')) { cekKapat(); return; }
+    if (TAB === 4 && PR === 1) { var o = AYG.onc; TAB = o.t; PS = o.ps; PR = o.pr; WK = 0; if (sc) sc.scrollTop = 0; render(); return; }
+    if (TAB === 4 && (((PR === 2 || PR === 3) && (OK.s >= 0 || OK.o >= 0)) || (PR === 4 && SO.s >= 0))) { OK.s = -1; OK.o = -1; OK.bh = 0; SO.s = -1; if (sc) sc.scrollTop = 0; render(); return; }
+    if (TAB !== 0) { TAB = 0; PS = 0; PR = 0; WK = 0; OK.s = -1; OK.o = -1; OK.q = ''; OK.bh = 0; SO.s = -1; if (sc) sc.scrollTop = 0; render(); }
+  }
   window.addEventListener('popstate', function () {
-    if (DT.acik || !AYG.da) return;
-    AYG.da = false; TAB = AYG.onc.t; PS = AYG.onc.ps; PR = AYG.onc.pr; WK = 0;
-    var sc = $('scr'); if (sc) sc.scrollTop = 0; render();
+    if (GERI.yok > 0) { GERI.yok--; return; }
+    GERI.g = false;
+    if (!kilit) geriAdim();
+    geriKur();
   });
+  try {
+    var geriMO = new MutationObserver(function () { geriKur(); });
+    ['cek', 'shd', 'dt'].forEach(function (i) { var x = $(i); if (x) geriMO.observe(x, { attributes: true, attributeFilter: ['class'] }); });
+  } catch (e) {}
   function render() {
     if (kilit) return;
     var C = baglam(); CTX = C;
@@ -2402,7 +2423,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     nvw.style.display = gor ? '' : 'none';
     nvp.style.display = (gor && (haberListe(C.y).length || baglantiListe(C.y).length || duyuruListe(C.y).length || belirliListe(C.y).length)) ? '' : 'none';
     if ((TAB === 2 && nvw.style.display === 'none') || (TAB === 3 && nvp.style.display === 'none')) TAB = 0;
-    aygGecis();
+    aygGecis(); geriKur();
     [].forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-t') === TAB); });
     var top = $('top'), hh = topHTML(C); top.innerHTML = hh; top.dataset.h = hh; top.dataset.kk = hh.replace(/\d+/g, '#');
     ['t0', 't1', 't2', 't3', 't4'].forEach(function (id, i) { $(id).hidden = i !== TAB; });
@@ -2530,7 +2551,14 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     [].forEach.call(document.querySelectorAll('.flow'), function (el) {
       var rows = [].slice.call(el.querySelectorAll('.fr')), yy = null;
       rows.forEach(function (r) { var s = +r.dataset.s, e = +r.dataset.e; r.classList.toggle('past', C.T >= e); r.classList.toggle('now', C.T >= s && C.T < e); if (C.T >= s && C.T < e) r.setAttribute('data-k', 'kalan ' + sureTxt(e - C.T)); else r.removeAttribute('data-k'); if (C.T >= s && C.T < e) yy = r.offsetTop + (C.T - s) / (e - s) * r.offsetHeight; });
-      if (yy == null && rows.length) yy = C.T < +rows[0].dataset.s ? rows[0].offsetTop : rows[rows.length - 1].offsetTop + rows[rows.length - 1].offsetHeight;
+      if (yy == null && rows.length) {
+        // 0.18.6: iki ders arası (teneffüs/öğle; "Bugünkü programın"da bu satırlar yok) → imleç iki satırın arasında kalır, en alta düşmez
+        var pv = null, nx = null;
+        rows.forEach(function (r) { var s = +r.dataset.s, e = +r.dataset.e; if (C.T >= e) pv = r; else if (C.T < s && !nx) nx = r; });
+        if (!pv) yy = rows[0].offsetTop;
+        else if (!nx) yy = pv.offsetTop + pv.offsetHeight;
+        else { var pb = pv.offsetTop + pv.offsetHeight, fk = (C.T - (+pv.dataset.e)) / Math.max(1, (+nx.dataset.s) - (+pv.dataset.e)); yy = pb + fk * Math.max(0, nx.offsetTop - pb); }
+      }
       if (yy != null) { el.querySelector('.rail i').style.height = yy + 'px'; el.querySelector('.cur').style.top = yy + 'px'; }
     });
     [].forEach.call(document.querySelectorAll('.tl2'), function (el) {
@@ -2681,16 +2709,14 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   var DT = { acik: false };
   function dtGoster(baslik, html) {
     $('dt').innerHTML = '<div class="dh"><button type="button" class="dback" data-dtx="1" aria-label="Geri">' + IK_ONC + '</button><h3 class="d">' + esc(baslik) + '</h3></div><div class="db">' + html + '</div>';
-    if (!DT.acik) { DT.acik = true; try { history.pushState({ dt: 1 }, ''); } catch (e) {} }
+    DT.acik = true;
     $('dt').classList.add('on'); $('dtd').classList.add('on'); var db = $('dt').querySelector('.db'); if (db) db.scrollTop = 0;
   }
   function dtKapat() {
     if (!DT.acik) return; DT.acik = false;
     $('dt').classList.remove('on'); $('dtd').classList.remove('on');
-    try { if (history.state && history.state.dt) history.back(); } catch (e) {}
     render();
   }
-  window.addEventListener('popstate', function () { if (DT.acik) { DT.acik = false; $('dt').classList.remove('on'); $('dtd').classList.remove('on'); render(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dtKapat(); });
   function sonrakiGun(wd) { var d = simdi(); for (var i = 0; i < 8; i++) { var x = gunEkle(d, i); if ((x.getDay() || 7) === wd) return iso(x); } return iso(d); }
   function gunBaglam(d) {
@@ -3042,7 +3068,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   var TOG = [['tor', 'Cuma İstiklal Marşı töreni hatırlatması'], ['pano', 'Slaytta yarın ve belirli günler'], ['notes', 'Okulda neler var'], ['yk', 'Yaklaşanlar'], ['board', 'Panoda yeni'], ['nobet', 'Nöbetçiler'], ['dolt', 'Bugün ders doldurma listesi'], ['akis', 'Günüm']];
   function secenek(id, deger, liste) { return '<div class="opts" id="' + id + '">' + liste.map(function (x) { return '<button type="button" data-v="' + esc(x[0]) + '"' + (deger === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
 
-  var GVO = [['a', 'Izgara', '<span class="th tha"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span>'], ['b', 'Liste', '<span class="th thb"><i></i><i></i><i class="on"></i><i></i><i></i></span>'], ['v', 'Akış', '<span class="th thv"><i></i><i></i><i class="on"></i><i></i></span>'], ['d', 'Kadran', '<span class="th thd"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" class="g0"/><path d="M20 6a14 14 0 0 1 12.1 7" class="g1"/><path d="M33 16a14 14 0 0 1 0 8" class="g1"/><path d="M31 27a14 14 0 0 1-9 7.5" class="g2"/><path d="M17 34.4a14 14 0 0 1-9-6" class="g1"/><path d="M6.7 23a14 14 0 0 1 0-6" class="g1"/></svg></span>'], ['e', 'Şerit', '<span class="th thn"><svg viewBox="0 0 62 50"><rect class="gq1" x="2" y="8" width="10" height="14" rx="3"/><rect class="gq1" x="14" y="8" width="10" height="14" rx="3"/><rect class="gq2" x="26" y="8" width="12" height="14" rx="3"/><rect class="gq0" x="40" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="51" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="2" y="28" width="58" height="18" rx="4"/></svg></span>'], ['f', 'Hat', '<span class="th thn"><svg viewBox="0 0 62 50"><path class="gl0" d="M6 25h50"/><circle class="gq1" cx="8" cy="25" r="5"/><circle class="gq1" cx="22" cy="25" r="5"/><circle class="gq2" cx="36" cy="25" r="7"/><circle class="gq0" cx="50" cy="25" r="5"/></svg></span>'], ['g', 'Gün takvimi', '<span class="th thn"><svg viewBox="0 0 62 50"><path class="gl0" d="M4 6h54M4 24h54M4 42h54"/><rect class="gq1" x="14" y="8" width="44" height="10" rx="3"/><rect class="gq2" x="14" y="21" width="44" height="12" rx="3"/><rect class="gq0" x="14" y="36" width="44" height="10" rx="3"/></svg></span>'], ['h', 'Odak', '<span class="th thn"><svg viewBox="0 0 62 50"><circle class="gl0" cx="31" cy="20" r="14"/><path class="gl2" d="M31 6a14 14 0 0 1 14 14"/><rect class="gq0" x="3" y="38" width="26" height="10" rx="3"/><rect class="gq0" x="33" y="38" width="26" height="10" rx="3"/></svg></span>']];
+  var GVO = [['b', 'Liste', '<span class="th thb"><i></i><i></i><i class="on"></i><i></i><i></i></span>'], ['v', 'Akış', '<span class="th thv"><i></i><i></i><i class="on"></i><i></i></span>'], ['d', 'Kadran', '<span class="th thd"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" class="g0"/><path d="M20 6a14 14 0 0 1 12.1 7" class="g1"/><path d="M33 16a14 14 0 0 1 0 8" class="g1"/><path d="M31 27a14 14 0 0 1-9 7.5" class="g2"/><path d="M17 34.4a14 14 0 0 1-9-6" class="g1"/><path d="M6.7 23a14 14 0 0 1 0-6" class="g1"/></svg></span>'], ['e', 'Şerit', '<span class="th thn"><svg viewBox="0 0 62 50"><rect class="gq1" x="2" y="8" width="10" height="14" rx="3"/><rect class="gq1" x="14" y="8" width="10" height="14" rx="3"/><rect class="gq2" x="26" y="8" width="12" height="14" rx="3"/><rect class="gq0" x="40" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="51" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="2" y="28" width="58" height="18" rx="4"/></svg></span>'], ['f', 'Hat', '<span class="th thn"><svg viewBox="0 0 62 50"><path class="gl0" d="M6 25h50"/><circle class="gq1" cx="8" cy="25" r="5"/><circle class="gq1" cx="22" cy="25" r="5"/><circle class="gq2" cx="36" cy="25" r="7"/><circle class="gq0" cx="50" cy="25" r="5"/></svg></span>'], ['g', 'Gün takvimi', '<span class="th thn"><svg viewBox="0 0 62 50"><path class="gl0" d="M4 6h54M4 24h54M4 42h54"/><rect class="gq1" x="14" y="8" width="44" height="10" rx="3"/><rect class="gq2" x="14" y="21" width="44" height="12" rx="3"/><rect class="gq0" x="14" y="36" width="44" height="10" rx="3"/></svg></span>'], ['h', 'Odak', '<span class="th thn"><svg viewBox="0 0 62 50"><circle class="gl0" cx="31" cy="20" r="14"/><path class="gl2" d="M31 6a14 14 0 0 1 14 14"/><rect class="gq0" x="3" y="38" width="26" height="10" rx="3"/><rect class="gq0" x="33" y="38" width="26" height="10" rx="3"/></svg></span>']];
   function gvSecim() {
     var v = gvDeger();
     return '<div class="gvp" id="o_gv">' + GVO.map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (v === x[0] ? ' class="on"' : '') + '>' + x[2] + '<b>' + x[1] + '</b></button>'; }).join('') + '</div>';
@@ -3375,7 +3401,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   function surumDenetle(oneGeldi) {
     if (navigator.onLine === false || Date.now() - SURUM_SON < 60000) return; SURUM_SON = Date.now();
     fetch('config.js?s=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-      var m = /SURUM\s*:\s*'([^']+)'/.exec(t || ''); if (!m || m[1] === APP_SURUM) return;
+      var m = /SURUM\s*:\s*["']([^"']+)["']/.exec(t || ''); if (!m || m[1] === APP_SURUM) return;
       if (oneGeldi && !kilit) { location.reload(); return; }
       if ($('yssr')) return;
       var e = document.createElement('div'); e.id = 'yssr'; e.setAttribute('role', 'status');

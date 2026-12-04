@@ -310,7 +310,7 @@ a.dl small{font-weight:500;color:var(--mut);font-size:12.5px}
 .cur{left:38px;width:18px;height:18px;margin-top:-9px;box-shadow:0 0 0 4px var(--paper),0 0 0 4px rgba(200,147,43,.5);animation:curp 2.4s ease-out infinite}
 .cur::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--paper)}
 @keyframes curp{0%{box-shadow:0 0 0 4px var(--paper),0 0 0 4px rgba(200,147,43,.55)}75%,100%{box-shadow:0 0 0 4px var(--paper),0 0 0 15px rgba(200,147,43,0)}}
-.fr.now::after{content:attr(data-k);position:absolute;right:12px;bottom:7px;font-size:12px;font-weight:700;color:var(--goldt)}
+.fr.now{flex-wrap:wrap}.fr.now::after{content:attr(data-k);position:static;order:1;flex:1 1 auto;text-align:center;white-space:nowrap;font-size:12px;font-weight:700;color:var(--goldt)}.fr.now>b{order:0}.fr.now .c2{order:2}.fr.now .nb{order:3}.fr.l>b{white-space:nowrap}
 .fr.l.past b::before{content:"";display:inline-block;width:5px;height:9px;border:solid var(--teal);border-width:0 2px 2px 0;transform:rotate(40deg);margin:0 9px 2px 2px}
 @media (prefers-reduced-motion:reduce){.cur,.rc .sd{animation:none}}
 .rc b .sd{font-size:inherit;opacity:1;display:inline-block}
@@ -377,18 +377,9 @@ a.dl small{font-weight:500;color:var(--mut);font-size:12.5px}
 .sk2l{margin-top:6px}.sk2r{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:none;font:inherit;color:var(--tx);cursor:pointer;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--c) 18%,var(--line))}
 .sk2r .a{flex:1;min-width:0;display:flex;flex-direction:column}.sk2r .a b{font-size:15.5px;font-weight:650}.sk2r .a span{font-size:13px;color:var(--mut)}
 
-/* ---- Günüm düzenleri: A ızgara, B liste, D kadran ---- */
+/* ---- Günüm düzenleri: B liste, D kadran ---- */
 .gx{font:inherit;color:var(--tx);border:0;cursor:pointer;position:relative;overflow:hidden;text-align:left}
 .gx .pb{position:absolute;left:0;right:0;bottom:0;height:4px}.gx .pb u{display:block;height:100%;width:0;background:var(--gold);border-radius:0 4px 4px 0;transition:width 1s linear}
-.ggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
-.gt{background:var(--surf);border-radius:16px;padding:10px 10px 13px;box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:1px;min-height:92px}
-.gt .n{font-size:11.5px;font-weight:700;color:var(--mut)}
-.gt .d{font-size:19px;font-weight:600;letter-spacing:-.4px;margin-top:3px}
-.gt .c{font-size:13.5px;font-weight:700;margin-top:auto}
-.gt .k{font-size:10.5px;font-weight:700;color:var(--goldt);min-height:12px}
-.gt.bos{background:transparent;box-shadow:none;border:1.5px dashed var(--line)}.gt.bos .c{color:var(--mut);font-weight:600}
-.gt.past{opacity:.5}.gt.past .k{color:var(--teal)}
-.gt.now{background:linear-gradient(165deg,color-mix(in srgb,var(--gold) 24%,var(--surf)),var(--surf));box-shadow:inset 0 0 0 2px var(--gold),0 8px 18px -10px var(--gold)}
 .glist{display:flex;flex-direction:column;margin-top:12px;border-radius:18px;overflow:hidden;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line)}
 .gr{display:flex;align-items:center;gap:14px;padding:0 16px;height:50px;background:none;border-bottom:1px solid var(--line);width:100%;transition:height .25s}
 .gr:last-child{border-bottom:0}
@@ -415,7 +406,6 @@ a.dl small{font-weight:500;color:var(--mut);font-size:12.5px}
 .gvp button{border:1.5px solid var(--line);background:none;color:var(--tx);font:inherit;font-size:14px;font-weight:650;padding:10px 6px 11px;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px}
 .gvp button.on{border-color:var(--gold);background:var(--goldsoft)}
 .th{display:block;width:62px;height:50px}
-.tha{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}.tha i{border-radius:3px;background:var(--line);height:21px}.tha i.on{background:var(--gold)}
 .thb{display:flex;flex-direction:column;gap:3px}.thb i{display:block;flex:1;border-radius:3px;background:var(--line)}.thb i.on{background:var(--gold);flex:1.5}
 .thd svg{width:50px;height:50px;display:block;margin:0 auto}.thd .g0{fill:none;stroke:var(--line);stroke-width:5}.thd path{fill:none;stroke-width:5}.thd .g1{stroke:var(--mut)}.thd .g2{stroke:var(--gold)}
 
@@ -431,7 +421,7 @@ a.dl small{font-weight:500;color:var(--mut);font-size:12.5px}
   nav{background:var(--paper)}
   .hic,.tl .ti,.nc .hic,.sk2h .hic{background:var(--goldsoft)}
   .yc,.nc,.sk2{background:var(--surf);box-shadow:inset 0 0 0 1px var(--line)}
-  .gk.now,.gt.now,.gr.now,.sk2w,.mc.hol,.mc.exw{background:var(--goldsoft)}
+  .gk.now,.gr.now,.sk2w,.mc.hol,.mc.exw{background:var(--goldsoft)}
   .rw.ev{background:var(--surf)}
   .mc.hol,.mc.exw{box-shadow:inset 0 0 0 1px var(--line)}
   .sk2r{border-top:1px solid var(--line)}
@@ -547,12 +537,9 @@ a.dl small{font-weight:500;color:var(--mut);font-size:12.5px}
 
 /* ===== 0.9.3 Ders doldurma ===== */
 :root{--cv:#1F8F86}
-.gt.cv{background:linear-gradient(165deg,color-mix(in srgb,var(--cv) 20%,var(--surf)),var(--surf));box-shadow:inset 0 0 0 2px var(--cv)}
-.gt.cv .tg2{font-size:10.5px;font-weight:700;color:var(--cv);line-height:1.1}
 .gr.cv,.gv.cv{box-shadow:inset 3px 0 0 var(--cv)}
 .gr .tg2,.gv .tg2{font-size:11.5px;font-weight:700;color:var(--cv)}
 .ar.cv{stroke:var(--cv)}
-@supports not (background:color-mix(in srgb,red 50%,blue)){.gt.cv{background:var(--surf)}}
 .cvs{display:flex;align-items:center;gap:12px;width:calc(100% - 40px);margin:14px 20px 0;padding:11px 14px;border:0;font:inherit;color:var(--tx);text-align:left;cursor:pointer;border-radius:18px;background:linear-gradient(120deg,color-mix(in srgb,var(--cv) 16%,var(--surf)),var(--surf) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cv) 30%,var(--line))}
 .cvs:active{transform:scale(.985)}
 .cvs .ic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--cv) 22%,transparent);color:var(--cv);display:grid;place-items:center;flex:none}
@@ -723,7 +710,7 @@ button,[data-dt],[data-n],[data-c],.shd,.cov,.dtd{touch-action:manipulation}
    Satır yükseklikleri eski değerlerinde sabitlendi: kutular büyümez, hiçbir şey kaymaz.
    Bu blok kaldırılırsa 0.12.1 görünümüne dönülür. */
 .dtx .hf{font-size:11.5px;line-height:13.125px}
-.rule s,.rule em:after,.gt .k,.gt.cv .tg2,.tl2 .im b,.cgr,.cr.me .sn::after{font-size:11.5px;line-height:14px}
+.rule s,.rule em:after,.tl2 .im b,.cgr,.cr.me .sn::after{font-size:11.5px;line-height:14px}
 .skyc .sk-s,.skyc .sk-d,.skyc .sk-inf,.skyc .sk-tag{font-size:11.5px}
 .tt>.cv small,.tt>.nw2 small{font-size:11px}
 .okta td b{font-size:12px}
@@ -1168,8 +1155,8 @@ nav button{min-width:0}
 .gch .chv,.ach .chv{color:color-mix(in srgb,var(--c,var(--ginkt)) 82%,var(--tx))}
 .gch em{color:color-mix(in srgb,var(--c) 82%,var(--tx))}
 /* geçmiş (bitmiş) öğeler: saydamlık .4-.5 idi → .72; ikincil (soluk) metin tam koyuluğa çekilir (görünüm "bitti" hissini korur, yazı okunur) */
-.fr.past,.gk.past,.gt.past,.gr.past,.ar.past,.gv.past,.cr.past,.dial .ar.past,.gzs-b.past,.gzo-k.past,.kdy .kdb.pt{opacity:.72;--mut:var(--tx)}
-.gk.past .k,.gt.past .k,.gv.past .k{color:var(--tx)}
+.fr.past,.gk.past,.gr.past,.ar.past,.gv.past,.cr.past,.dial .ar.past,.gzs-b.past,.gzo-k.past,.kdy .kdb.pt{opacity:.72;--mut:var(--tx)}
+.gk.past .k,.gv.past .k{color:var(--tx)}
 /* menü başlıkları, üst bant ince yazılar, slayt etiketleri */
 .cgr{opacity:1;color:color-mix(in srgb,var(--tx) 72%,var(--surf))}
 .who span{opacity:1;color:rgba(255,255,255,.82)}
