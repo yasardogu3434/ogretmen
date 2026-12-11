@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.7'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.18.8'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -1512,7 +1512,10 @@
       for (var gi = 0; gi < 5; gi++) for (var hi = 0; hi < 12; hi++) { var h = okHuc(d, sn, gi, hi); if (h && h.ogr && okAra(h.ders).indexOf('reh') === 0 && !k[h.ogr]) { k[h.ogr] = 1; n++; } }
       if (n === 1) { var o = Object.keys(k)[0]; rs[String(sn.ad)] = o; (ro[o] = ro[o] || []).push(String(sn.ad)); }
     });
-    OKC = { d: d, m: m, adlar: Object.keys(m).sort(function (a, b) { return a.localeCompare(b, 'tr'); }), rs: rs, ro: ro };
+    // 0.18.8: idareciler (yayındaki okul programının `idare` listesi = ogretmenler dizisine indeksler). Yoksa boş küme (eski veri/sunucu).
+    var idr = Object.create(null);
+    (Array.isArray(d.idare) ? d.idare : []).forEach(function (i) { var n = d.ogretmenler[i]; if (n != null) idr[String(n)] = 1; });
+    OKC = { d: d, m: m, adlar: Object.keys(m).sort(function (a, b) { return a.localeCompare(b, 'tr'); }), rs: rs, ro: ro, idr: idr };
     return OKC;
   }
   function okRehMetin(X, n) { var l = X.ro && X.ro[n]; return l && l.length ? ' · ' + l.join(', ') + ' rehberi' : ''; }
@@ -1663,7 +1666,7 @@
     var nbl = {}; nobetListe(C.y, C.gb.ds).forEach(function (k) { nbl[norm(k.ad)] = 1; });
     var dolT = {}; topluDoldurma(C.y, C.gb.ds).forEach(function (x) { dolT[norm(x.giren)] = 1; });
     var yok = [];
-    X.adlar.forEach(function (nm, ix) { if (okBugunSay(X.m[nm], z.gi) === 0) yok.push({ n: nm, ix: ix, et: nbl[norm(nm)] ? 'nöbetçi' : (dolT[norm(nm)] ? 'doldurmada' : '') }); });
+    X.adlar.forEach(function (nm, ix) { if (okBugunSay(X.m[nm], z.gi) === 0 && !(X.idr && X.idr[nm])) yok.push({ n: nm, ix: ix, et: nbl[norm(nm)] ? 'nöbetçi' : (dolT[norm(nm)] ? 'doldurmada' : '') }); });
     yok.sort(function (a, b) { return a.n.localeCompare(b.n, 'tr'); });
     bos.ust = '<div class="obk"><details class="obkart oyok"><summary>Bugün dersi olmayanlar <span class="okn">' + yok.length + '</span></summary><p class="obnot">Okulda olmadıkları varsayılır; ders doldurma adayı sayılmazlar.</p>'
       + (yok.length ? '<div class="obch">' + yok.map(function (x) { return '<button type="button" data-ok="o:' + x.ix + '">' + esc(okKisa(x.n)) + (x.et ? '<small>' + x.et + '</small>' : '') + '</button>'; }).join('') + '</div>' : '') + '</details></div>';
