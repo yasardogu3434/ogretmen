@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.6'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.18.7'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -741,8 +741,22 @@
     if (!l && nb.tarih === ds && Array.isArray(nb.liste)) l = nb.liste;
     return (l || []).filter(function (k) { return k && typeof k.ad === 'string' && k.ad; });
   }
+  // 0.18.7: yayındaki nöbet listesi bugünü KAPSAMIYORSA (panel uzun süredir güncellenmemiş: onaylı dönemin son günü geçmiş) boş bırakma, açıkça söyle.
+  function yayinZStr(z) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(z || '')); return m ? m[3] + '.' + m[2] + ' ' + m[4] + ':' + m[5] : ''; }
+  function nobetEskiMi(y, ds) {
+    var nb = ortak(y, 'nobetciler'); if (!nb) return null;
+    var son = '', i, g;
+    if (Array.isArray(nb.gunler)) for (i = 0; i < nb.gunler.length; i++) { g = nb.gunler[i]; if (g && typeof g.tarih === 'string' && g.tarih > son) son = g.tarih; }
+    if (typeof nb.tarih === 'string' && nb.tarih > son) son = nb.tarih;
+    if (!son || ds <= son) return null;
+    var o = y && y.ortak && y.ortak.nobetciler; return { z: yayinZStr(o && o.z) };
+  }
   function sNobetci(C) {
     var nbl = nobetListe(C.y, C.gb.ds);
+    if (!nbl.length && C.gb.tip === 'ders') {
+      var es = nobetEskiMi(C.y, C.gb.ds);
+      if (es) return '<div class="sec" data-k="nobet">' + secH('Bugün nöbetçi', 'liste güncel değil') + '<div class="rows"><div class="rw nbes"><div class="a"><b>Bugünün nöbetçi listesi henüz yayında değil</b><span class="s">Okul yönetimi güncelleyince burada görünür' + (es.z ? ' · son güncelleme ' + es.z : '') + '</span></div></div></div></div>';
+    }
     if (!nbl.length || C.gb.tip !== 'ders') return '';
     return '<div class="sec" data-k="nobet">' + secH('Bugün nöbetçi', nbl.length + ' kişi') + '<div class="rows">' + nbl.map(function (k, ki) {
       return '<div class="rw' + (C.ben && norm(k.ad) === C.ben ? ' me' : '') + '" data-dt="nb:' + ki + '"><div class="a"><b>' + esc(k.ad) + '</b></div><span class="z">' + esc(k.yer || '') + '</span></div>';
@@ -1964,7 +1978,7 @@
         }
         h += '</tr>';
       }
-      return '<div id="sol">' + h + '</tbody></table></div></div>' + subeOgrBolumu(C, sn.ad, true) + '<p class="oknot" style="margin-top:10px">Bir öğretmene dokununca haftalık ders tablosu açılır.</p><div class="okpay">' + payBtn('sosube') + '</div><div class="okpay" style="margin-top:8px">' + pdfBtn('sosube', 'Haftalık programı PDF olarak al') + '</div></div>';
+      return '<div id="sol">' + h + '</tbody></table></div></div>' + '<div class="sogw">' + subeOgrBolumu(C, sn.ad, true) + '</div>' + '<p class="oknot" style="margin-top:10px">Bir öğretmene dokununca haftalık ders tablosu açılır.</p><div class="okpay">' + payBtn('sosube') + '</div><div class="okpay" style="margin-top:8px">' + pdfBtn('sosube', 'Haftalık programı PDF olarak al') + '</div></div>';
     }
     var kds = [], gr = {};
     d.siniflar.forEach(function (s2, ix) { if (!s2) return; var k = parseInt(s2.ad, 10) || 0; if (!gr[k]) { gr[k] = []; kds.push(k); } gr[k].push(ix); });

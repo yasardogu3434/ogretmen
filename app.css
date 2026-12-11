@@ -654,6 +654,7 @@ button,[data-dt],[data-n],[data-c],.shd,.cov,.dtd{touch-action:manipulation}
 
 /* ===== Okul programı (idare / rehberlik) ===== */
 .okw{padding:14px 0 28px}
+.sogw{padding:0 20px}.sogw .rw{padding-top:12px;padding-bottom:12px}.sogw .kzt{margin-top:0}
 .okseg{display:flex;gap:6px;margin:0 20px 10px;overflow-x:auto;scrollbar-width:none}.okseg::-webkit-scrollbar{display:none}
 .okseg button{flex:1 0 auto;position:relative;border:1.5px solid var(--line);background:none;color:var(--tx);font:inherit;font-size:13.5px;font-weight:650;padding:9px 14px;border-radius:12px;cursor:pointer;white-space:nowrap}
 .okseg button.on{border-color:var(--gold);background:var(--goldsoft);color:var(--goldt)}
