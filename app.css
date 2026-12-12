@@ -530,7 +530,7 @@ a.dl small{font-weight:500;color:var(--mut);font-size:12.5px}
 
 /* ===== Cam etkisi: arkada renk bulutları + daha saydam, buzlu kart ===== */
 #t0>.sec[data-r],#t1>.sec[data-r],#t2>.sec[data-r],#t3>.sec[data-r]{position:relative;overflow:hidden;isolation:isolate}
-#t0>.sec[data-r]::before,#t1>.sec[data-r]::before,#t2>.sec[data-r]::before,#t3>.sec[data-r]::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120px 90px at 12% 18%,color-mix(in srgb,var(--sc) 42%,transparent),transparent 70%),radial-gradient(150px 110px at 92% 55%,color-mix(in srgb,var(--sc) 34%,transparent),transparent 72%),radial-gradient(110px 80px at 30% 98%,color-mix(in srgb,var(--sc) 28%,transparent),transparent 70%)}
+#t0>.sec[data-r]::before,#t1>.sec[data-r]::before,#t2>.sec[data-r]::before,#t3>.sec[data-r]::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(160px 120px at 10% 14%,color-mix(in srgb,var(--sc) 17%,transparent),transparent 74%),radial-gradient(170px 120px at 94% 55%,color-mix(in srgb,var(--sc) 19%,transparent),transparent 74%),radial-gradient(130px 90px at 30% 100%,color-mix(in srgb,var(--sc) 13%,transparent),transparent 72%)}
 .kart{background:linear-gradient(135deg,rgba(255,255,255,.52),rgba(255,255,255,.22));border:1px solid rgba(255,255,255,.75);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 0 0 1px color-mix(in srgb,var(--sc) 22%,transparent),0 12px 30px -14px color-mix(in srgb,var(--sc) 60%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5)}
 :root[data-th=dark] .kart{background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.18);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 12px 30px -14px color-mix(in srgb,var(--sc) 55%,transparent)}
 @media(prefers-color-scheme:dark){:root:not([data-th=light]) .kart{background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.18);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 12px 30px -14px color-mix(in srgb,var(--sc) 55%,transparent)}}
@@ -870,7 +870,7 @@ button,[data-dt],[data-n],[data-c],.shd,.cov,.dtd{touch-action:manipulation}
 
 /* 0.14.6: bölge kartları tam saydam cam; renk geçişleri (zemin tonu + lekeler) yalnız kartın içinde, kartların arası düz sayfa zemini */
 :is(#t0,#t1,#t2,#t3)>.sec[data-r]{background:none}
-:is(#t0,#t1,#t2,#t3)>.sec[data-r]::before{inset:14px;border-radius:26px;-webkit-mask-image:none;mask-image:none;background-color:color-mix(in srgb,var(--sc) var(--tint),var(--paper));background-image:radial-gradient(120px 90px at 12% 18%,color-mix(in srgb,var(--sc) 42%,transparent),transparent 70%),radial-gradient(150px 110px at 92% 55%,color-mix(in srgb,var(--sc) 34%,transparent),transparent 72%),radial-gradient(110px 80px at 30% 98%,color-mix(in srgb,var(--sc) 28%,transparent),transparent 70%)}
+:is(#t0,#t1,#t2,#t3)>.sec[data-r]::before{inset:14px;border-radius:26px;-webkit-mask-image:none;mask-image:none;background-color:color-mix(in srgb,var(--sc) var(--tint),var(--paper));background-image:radial-gradient(160px 120px at 10% 14%,color-mix(in srgb,var(--sc) 17%,transparent),transparent 74%),radial-gradient(170px 120px at 94% 55%,color-mix(in srgb,var(--sc) 19%,transparent),transparent 74%),radial-gradient(130px 90px at 30% 100%,color-mix(in srgb,var(--sc) 13%,transparent),transparent 72%)}
 :is(#t0,#t1,#t2,#t3)>.sec[data-r]>.kart{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:1.5px solid rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(90,80,170,.22),0 1px 0 rgba(255,255,255,.95) inset,0 22px 26px -22px rgba(255,255,255,.7) inset,0 14px 30px -12px rgba(60,50,140,.42)}
 :root[data-th=dark] :is(#t0,#t1,#t2,#t3)>.sec[data-r]>.kart{border:1px solid rgba(255,255,255,.22);box-shadow:0 1px 0 rgba(255,255,255,.16) inset,0 10px 26px -16px rgba(0,0,0,.6)}
 @media(prefers-color-scheme:dark){:root:not([data-th=light]) :is(#t0,#t1,#t2,#t3)>.sec[data-r]>.kart{border:1px solid rgba(255,255,255,.22);box-shadow:0 1px 0 rgba(255,255,255,.16) inset,0 10px 26px -16px rgba(0,0,0,.6)}}
@@ -1200,3 +1200,30 @@ nav button{min-width:0}
 /* 0.18.5: koyu/siyah temada "Bu cihazdan çık" okunur kırmızı */
 @media(prefers-color-scheme:dark){:root:not([data-th=light]) .fin2{color:#F08A80}}
 :root[data-th=dark] .fin2{color:#F08A80}
+
+/* ===== 0.18.9 gökyüzü kartı (görünüm) ===== */
+.skyc .sk-clouds b{display:none}
+.skyc .sk-clouds .cl{position:absolute;display:block;width:var(--w);aspect-ratio:5/2;filter:drop-shadow(0 2px 1.5px rgba(70,110,170,.22))}
+.skyc .sk-clouds .cl2{filter:blur(.7px)}
+.skyc .sk-clouds .cl::after{content:'';position:absolute;left:6%;right:6%;bottom:0;height:36%;border-radius:999px;background:var(--cc,#fff)}
+.skyc .sk-clouds .cl u{position:absolute;border-radius:50%;background:radial-gradient(circle at 50% 28%,var(--cc,#fff) 58%,var(--cs,#dfe6f1) 100%)}
+.skyc .sk-clouds .cl u:nth-child(1){left:2%;bottom:0;width:36%;aspect-ratio:1}
+.skyc .sk-clouds .cl u:nth-child(2){left:22%;bottom:14%;width:42%;aspect-ratio:1}
+.skyc .sk-clouds .cl u:nth-child(3){left:46%;bottom:6%;width:36%;aspect-ratio:1}
+.skyc .sk-clouds .cl u:nth-child(4){left:66%;bottom:0;width:30%;aspect-ratio:1}
+.skyc .sk-sun span{background:radial-gradient(circle,#fffef6 0 42%,var(--core,#fff6cc) 100%);box-shadow:0 0 14px 5px rgba(255,251,230,.8)}
+.skyc .sk-sun .g1{width:78px;height:78px;background:radial-gradient(circle,var(--g1) 0%,transparent 70%)}
+.skyc .sk-sun .g2{width:124px;height:124px;background:radial-gradient(circle,var(--g2) 0%,transparent 70%)}
+.skyc .sk-s{text-shadow:0 1px 8px rgba(6,24,64,.5),0 0 2px rgba(6,24,64,.32)}
+.skyc .sk-gnd{position:absolute;left:0;right:0;bottom:0;width:100%;height:24%;display:block;pointer-events:none}
+.skyc .sk-gnd .gf{fill:var(--gf,#5b91b6)}.skyc .sk-gnd .gn{fill:var(--gn,#3d6589)}
+.skyc .sk-inf{opacity:1;font-weight:700}
+.skyc .sk-inf em{font-style:normal}
+
+/* ===== 0.18.9 küçük rötuşlar (görünüm) ===== */
+/* (3) 'Yenile': vurgu rengiyle hap düğme (dokunma alanı ::after ile aynı kalır) */
+.stamp button{background:var(--goldsoft);border-radius:999px;padding:4px 12px}
+/* (4) sağ kenardaki ince kaydırma çubuğu gizli; sayfa kaydırması çalışmaya devam eder */
+.scr{scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
+/* (5) gökyüzü kartı: lacivert çerçevede kart kenarlarında ve üstünde/altında biraz daha boşluk (kart küçülmez, kayma düzeni değişmez) */
+.hcar{margin-top:12px;margin-left:4px;margin-right:4px}

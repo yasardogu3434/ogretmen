@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.8'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.18.9'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -2295,7 +2295,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     else if(E<=277) name='Son dördün'; else name='Küçülen hilal';
     return {E:E, k:k, waxing:E<180, name:name, pct:Math.round(k*100)};
   }
-  const SK_KEYS=[[-18,'#050a1c','#0b1534','#1c2a5e'],[-10,'#0e1a40','#1a3560','#3a7384'],[-5,'#1c3068','#46709a','#8cc0c4'],[-1,'#2d4088','#8a84b6','#e9bd98'],[2,'#3a5aa6','#a9a6cc','#f3d0a0'],[7,'#4472b8','#b9c0da','#f6e0a8'],[18,'#2f6fba','#7fb2e5','#ffe6a8'],[90,'#2a68b4','#86bbea','#fff0c0']];
+  const SK_KEYS=[[-18,'#050a1c','#0b1534','#1c2a5e'],[-10,'#0e1a40','#1a3560','#3a7384'],[-5,'#1c3068','#46709a','#8cc0c4'],[-1,'#2d4088','#8a84b6','#e9bd98'],[2,'#3a5aa6','#a9a6cc','#f3d0a0'],[7,'#3b72bf','#b9cfe9','#fbe4b0'],[18,'#1d68c8','#7fc2f1','#fff4d6'],[90,'#1760c2','#86cef6','#ffffff']];
   function skHex(c){ return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)); }
   function skMix(a,b,t){ const A=skHex(a),B=skHex(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
   function skRgba(c,a){ const v=skHex(c); return 'rgba('+v[0]+','+v[1]+','+v[2]+','+a+')'; }
@@ -2325,7 +2325,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     let sk; const toRise=(rs.rise-hh)*60, toSet=(rs.set-hh)*60;
     if(toRise>0&&toRise<=120) sk='Güneşin doğmasına '+skDur(toRise);
     else if(toSet>0&&toSet<=150) sk='Gün batımına '+skDur(toSet);
-    else if(e>=-0.833) sk='Gün doğumu '+skHM(rs.rise)+' · batımı '+skHM(rs.set);
+    else if(e>=-0.833) sk='Gün batımına '+skDur(toSet);
     else if(e>-12) sk='Alacakaranlık';
     else sk=moon.name+' · %'+moon.pct+' aydınlık';
     const sub=(window.SKCTX?window.SKCTX+'\n':'')+sk;
@@ -2347,14 +2347,19 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   }
   const SK_ICO_SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
   const SK_ICO_SET='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V2M1 18h2M21 18h2M22 22H2M8 6l4 3 4-3"/></svg>';
+
+  const SK_TEPE_F='M0 7 Q5 3.2 10 6 T21 5.4 T33 6.4 Q39 2.4 46 5.4 T58 4.8 T70 6.2 Q76 2.8 83 5.4 T100 5 V24 H0Z', SK_TEPE_N='M0 11.4 Q12 8.6 24 10.6 T48 10.2 T72 11 T100 9.8 V24 H0Z';
+  function skCloud(l,t,w,o,z,m){ return '<i class="cl'+(z?' cl2':'')+'" style="left:'+l+'%;top:'+t+'%;--w:'+w+'px;opacity:'+o+(m?';transform:scaleX(-1)':'')+'"><u></u><u></u><u></u><u></u></i>'; }
+  function skGndHTML(){ return '<svg class="sk-gnd" viewBox="0 0 100 24" preserveAspectRatio="none"><path class="gf" d="'+SK_TEPE_F+'"/><path class="gn" d="'+SK_TEPE_N+'"/></svg>'; }
   function skSkeleton(v){
     const stars=SK_STARS.map(s=>'<i style="left:'+s.x+'%;top:'+s.y+'%;width:'+s.r+'px;height:'+s.r+'px;--o:'+s.o+'"></i>').join('');
     return '<div class="sk" data-sk="1">'
       + '<div class="sk-bg"></div><div class="sk-stars">'+stars+'</div>'
-      + '<div class="sk-clouds" style="animation-delay:-'+((Date.now()/1000)%140).toFixed(1)+'s"><b style="left:13%;top:20%;width:96px;height:15px"></b><b style="left:15.5%;top:15%;width:58px;height:13px"></b><b style="left:62%;top:30%;width:112px;height:14px"></b><b style="left:66%;top:23%;width:64px;height:12px"></b><b style="left:84%;top:13%;width:90px;height:12px"></b></div>'
+      + '<div class="sk-clouds" style="animation-delay:-'+((Date.now()/1000)%140).toFixed(1)+'s">'+skCloud(66,4,50,.6,1)+skCloud(33,10,44,.55,1,1)+skCloud(4,26,78,1)+skCloud(55,16,96,1,0,1)+skCloud(83,46,60,.95)+'</div>'
       + '<svg class="sk-arcsvg" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sk-arc" d="" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.6" stroke-dasharray="2 6" vector-effect="non-scaling-stroke"/><line class="sk-hz" y1="79.5" y2="79.5" stroke="rgba(255,255,255,.28)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>'
       + '<div class="sk-sun" style="--pd:-'+((Date.now()/1000)%6).toFixed(1)+'s"><b class="g2"></b><b class="g1"></b><span></span></div>'
       + '<svg class="sk-moon" viewBox="-20 -20 40 40"><circle r="15" fill="#f4f1e6" opacity=".14"/><path class="sk-mp" d="" fill="#f4f1e6"/></svg>'
+      + skGndHTML()
       + '<div class="sk-tag"></div><div class="sk-txt"><div class="sk-g"></div><div class="sk-s"></div></div>'
       + '<div class="sk-clk"><div class="sk-t"></div><div class="sk-d"></div></div>'
       + '<div class="sk-inf"><span class="i1">'+SK_ICO_SUN+'<em></em></span><span class="i2">'+SK_ICO_SET+'<em></em></span><span class="i3"></span></div>'
@@ -2364,15 +2369,16 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     const q=(s)=>root.querySelector(s); const set=(s,t)=>{ const n=q(s); if(n && n.textContent!==t) n.textContent=t; }; const sa=(n,k,v)=>{ v=String(v); if(n.getAttribute(k)!==v) n.setAttribute(k,v); };
     const sk=q('.sk'); if(!sk) return;
     sk.classList.toggle('sk-ink', !!v.ink);
-    q('.sk-bg').style.background='radial-gradient(ellipse 52% 120% at '+v.sunX.toFixed(1)+'% '+Math.min(130,v.sunY).toFixed(1)+'%, '+v.glow+(v.e>-4?'dd':'66')+' 0%, transparent 70%), linear-gradient(180deg,'+v.top+' 0%,'+v.hor+' 100%)';
+    q('.sk-bg').style.background='linear-gradient(180deg,rgba(8,26,70,'+(0.32*Math.max(0,Math.min(1,(v.e+4)/10))).toFixed(3)+') 0%,rgba(8,26,70,0) 62%),radial-gradient(ellipse 52% 120% at '+v.sunX.toFixed(1)+'% '+Math.min(130,v.sunY).toFixed(1)+'%, '+v.glow+(v.e>10?'a6':(v.e>-4?'dd':'66'))+' 0%, transparent 68%), linear-gradient(180deg,'+v.top+' 0%,'+skMix(v.top,v.hor,.4)+' 46%,'+v.hor+' 82%,'+skMix(v.hor,'#ffffff',v.e>0?.3:0)+' 100%)';
     q('.sk-stars').style.opacity=v.starOp.toFixed(2);
-    q('.sk-clouds').style.opacity=(v.e>-6?0.5:0.18); q('.sk-clouds').style.setProperty('--cc', v.e>0?'#fff':'#9fb0d8');
+    q('.sk-clouds').style.opacity=(v.e>2?0.96:(v.e>-3?0.85:(v.e>-6?0.5:0.12))); { const cc=v.e>4?'#ffffff':(v.e>-6?skMix('#ffffff',v.glow,Math.min(.5,(4-v.e)/12)):'#9fb0d8'); q('.sk-clouds').style.setProperty('--cc',cc); q('.sk-clouds').style.setProperty('--cs',skMix(cc,'#6f8fc0',.22)); }
     sa(q('.sk-arc'),'d', v.arc);
     const hz=q('.sk-hz'); sa(hz,'x1',(v.ax0-2).toFixed(1)); sa(hz,'x2',(v.ax1+2).toFixed(1));
     const sun=q('.sk-sun'); sun.style.display=v.sunOn?'block':'none'; sun.style.left=v.sunX.toFixed(2)+'%'; sun.style.top=v.sunY.toFixed(2)+'%';
-    sun.style.setProperty('--gl', v.glow); sun.style.setProperty('--g1', skRgba(v.glow,.28)); sun.style.setProperty('--g2', skRgba(v.glow,.17)); sun.style.setProperty('--core', v.e>6?'#fff2b8':'#ffd27a');
+    sun.style.setProperty('--gl', v.glow); sun.style.setProperty('--g1', skRgba(v.glow,.40)); sun.style.setProperty('--g2', skRgba(v.glow,.20)); sun.style.setProperty('--core', v.e>10?'#fff6cc':(v.e>2?'#ffe9a8':'#ffc968'));
     const mo=q('.sk-moon'); mo.style.opacity=v.moonOp.toFixed(2); mo.style.display=v.moonOp>0.01?'block':'none'; mo.style.left=v.moonX.toFixed(2)+'%'; mo.style.top=v.moonY.toFixed(2)+'%';
     sa(q('.sk-mp'),'d', skMoonPath(v.moon));
+    { const gd=q('.sk-gnd'), hz2=q('.sk-hz'); if(hz2) hz2.style.opacity = gd ? '0' : ''; if(gd){ const tg=skMix('#08183a','#02050f',Math.max(0,Math.min(1,-v.e/10))); gd.style.setProperty('--gn', skMix(v.hor,tg,.6)); gd.style.setProperty('--gf', skMix(v.hor,tg,.34)); } }
     set('.sk-tag', v.tag); set('.sk-g', v.g); set('.sk-s', v.sub); set('.sk-t', v.time); set('.sk-d', v.date);
     // 0.17.3: büyük yazı tipi / dar kartta selamlama saatin altında kalmasın: önce saat kartın %44'ünden geniş olmasın; selamlama saatin soluna kadar uzanır, sığmazsa küçülür/alt satıra sarılır; alt metin onun altına iner
     try {
