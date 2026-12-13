@@ -1226,4 +1226,4 @@ nav button{min-width:0}
 /* (4) sağ kenardaki ince kaydırma çubuğu gizli; sayfa kaydırması çalışmaya devam eder */
 .scr{scrollbar-width:none}.scr::-webkit-scrollbar{display:none}
 /* (5) gökyüzü kartı: lacivert çerçevede kart kenarlarında ve üstünde/altında biraz daha boşluk (kart küçülmez, kayma düzeni değişmez) */
-.hcar{margin-top:12px;margin-left:4px;margin-right:4px}
+.hcar{margin-top:8px;margin-left:-6px;margin-right:-6px}.hcar .sl{min-height:216px}.hcar .sl>.skyc{height:216px}
