@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.18.11'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
-  var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', taslak: 'ogr_taslak', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
+  var APP_SURUM = '0.19.0'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', taslak: 'ogr_taslak', ipucu: 'ogr_ipucu', ipucu2: 'ogr_ipucu2', yedek: 'ogr_yedek', kd: 'ogr_kd', sahip: 'ogr_sahip' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
     kod: 'Kişisel kod hatalı. Tekrar dene.',
@@ -110,7 +110,7 @@
   }
   function bayatSerit() {
     var o = onbellek(); if (!bayatMi(o) || (durum.ag === 'ok' && !durum.yavas)) return '';
-    return '<div class="esk" role="status"><b>Son bilgi: ' + esc(zamanStr(o.t)) + '</b><span>İnternete bağlanınca yenilenir. O zamandan sonraki değişiklikler ve bugünkü ders doldurma burada görünmeyebilir.</span></div>';
+    return '<div class="esk" role="status"><span><b>Son bilgi: ' + esc(zamanStr(o.t)) + '</b>Sonraki değişiklikler ve bugünkü ders doldurma görünmeyebilir.</span><button type="button" id="yn">' + (durum.yenileniyor ? 'Yenileniyor…' : 'Yenile') + '</button></div>';
   }
 
   // ================= VERİ MODELİ (yayından türetilir; panelden gelen ham veri güvenle ayıklanır) =================
@@ -124,8 +124,13 @@
     return out;
   }
   function kapsar(t, ds) { return t && t.bas && t.bas <= ds && ds <= (t.bit || t.bas); }
-  // tip: ders | hs (hafta sonu) | tatil | yok (ritim yayımlanmamış)
-  function gunBilgi(y, d) {
+  // Yayındaki eğitim yılı tarihleri (tamsa)
+function eyYayin(y) { var pb = ortak(y, 'egitimyili'); return (pb && ISODT.test(pb.bas || '') && ISODT.test(pb.d1bit || '') && ISODT.test(pb.d2bas || '') && ISODT.test(pb.bit || '') && pb.bas < pb.d1bit && pb.d1bit < pb.d2bas && pb.d2bas < pb.bit) ? pb : null; }
+// Yaz tatili: yılın son ders gününden yeni yılın ilk gününe kadar. Yeni tarihler yayımlanmadıysa Eylül'ün ikinci Pazartesisine kadar (panelle aynı kural).
+function eylulAcilis(yil) { var d = new Date(yil, 8, 1); d.setDate(8 + ((8 - d.getDay()) % 7)); return iso(d); }
+function yazTatili(y, ds) { var e = eyYayin(y); return !!e && (ds > e.bit ? ds < eylulAcilis(+e.bit.slice(0, 4)) : (ds < e.bas && ds >= e.bas.slice(0, 4) + '-07-01')); }
+// tip: ders | hs (hafta sonu) | tatil | yok (ritim yayımlanmamış)
+function gunBilgi(y, d) {
     var ds = iso(d), wd = d.getDay() || 7, o = { ds: ds, wd: wd, tip: 'ders', ad: '', ders: [], yarim: false, gecici: '' };
     var r = ortak(y, 'ritim'), ders = r ? dersListe(r.ders) : [];
     if (!ders.length) { o.tip = 'yok'; return o; }
@@ -136,8 +141,9 @@
       if (!h || !kapsar(h, ds)) return;
       if (!h.yarim) { o.tip = 'tatil'; o.ad = String(h.ad || 'Tatil'); } else if (o.tip !== 'tatil') { if (!yarim && Math.floor(+h.ders) >= 1) yd = Math.floor(+h.ders); yarim = true; o.ad = String(h.ad || ''); }
     });
-    if (o.tip === 'tatil') return o;
-    var gc = ortak(y, 'gecici');
+    if (o.tip !== 'tatil' && yazTatili(y, ds)) { o.tip = 'tatil'; o.ad = 'Yaz tatili'; o.yaz = true; }
+  if (o.tip === 'tatil') return o;
+  var gc = ortak(y, 'gecici');
     if (gc && Array.isArray(gc.liste)) for (var i = 0; i < gc.liste.length; i++) {
       var g = gc.liste[i], gd = g ? dersListe(g.ders) : [];
       if (g && Array.isArray(g.tarihler) && gd.length === ders.length && g.tarihler.some(function (t) { return kapsar(t, ds); })) { ders = gd; o.gecici = String(g.ad || 'Geçici düzen'); break; }
@@ -166,7 +172,9 @@
     for (var wd = 1; wd <= 5; wd++) { var g = p.matris[String(wd)] || {}, no; for (no in g) if (hucre(g[no])) return false; }
     return true;
   }
-  function nobetsiz(y) { var n = nobetim(y); return !n.liste.length && !(n.gelecek && n.gelecek.liste && n.gelecek.liste.length); }
+  // Programım: 1 program, 2 nöbet, 3 notlar (0 = eski "Bugün" sekmesi, artık yok). Programı olmayan (idare) nöbet ya da notlarıyla açılır.
+function psDuz(y) { if (PS !== 2 && PS !== 3) PS = dersiz(y) ? 2 : 1; if (PS === 2 && dersiz(y) && nobetsiz(y)) PS = 3; }
+function nobetsiz(y) { var n = nobetim(y); return !n.liste.length && !(n.gelecek && n.gelecek.liste && n.gelecek.liste.length); }
   // Panel "dersi var" dediği hâlde program gelmemiş (hiç yayımlanmamış ya da boş): sessizce "Okulun bugünü"ne düşme, sakin bir not göster.
   function programBekliyor(y) { var k = kisisel(y, 'kimlik'); return !!(k && k.dersli === true) && (!programVar(y) || dersiz(y)); }
   function yeniProgNotu(C) {
@@ -244,11 +252,15 @@
   }
   function nobetim(y) {
     var n = kisisel(y, 'nobetim'); if (!n) return { liste: [], gelecek: null };
-    return { liste: Array.isArray(n.liste) ? n.liste.filter(function (x) { return x && +x.gun >= 1 && +x.gun <= 7 && x.yer; }) : [], gelecek: (n.gelecek && Array.isArray(n.gelecek.liste) && /^\d{4}-\d{2}-\d{2}$/.test(n.gelecek.bas || '')) ? n.gelecek : null };
+    function suz(l) { return Array.isArray(l) ? l.filter(function (x) { return x && +x.gun >= 1 && +x.gun <= 7 && x.yer; }) : []; }
+  var g = (n.gelecek && Array.isArray(n.gelecek.liste) && /^\d{4}-\d{2}-\d{2}$/.test(n.gelecek.bas || '')) ? n.gelecek : null;
+  if (g && g.bas <= iso(simdi())) return { liste: suz(g.liste), gelecek: null, onceki: { bas: g.bas, liste: suz(n.liste) } }; // yeni düzen başladı; eski yer yalnız o günden öncesi için
+  return { liste: suz(n.liste), gelecek: g };
   }
   function nobetYer(y, wd, ds) {
     var n = nobetim(y), liste = n.liste;
     if (n.gelecek && ds >= n.gelecek.bas) liste = n.gelecek.liste;
+  if (n.onceki && ds < n.onceki.bas) liste = n.onceki.liste;
     for (var i = 0; i < liste.length; i++) if (+liste[i].gun === wd) return String(liste[i].yer);
     return '';
   }
@@ -291,8 +303,10 @@
   }
   var TICKS = (function () { var t = ''; for (var i = 0; i < 60; i++) { var a = i * Math.PI / 30, r1 = i % 5 ? 86 : 84.5, r2 = 88.5, c = Math.cos(a), sn = Math.sin(a); t += '<line class="tk' + (i % 5 ? '' : ' l') + '" x1="' + (90 + r1 * c).toFixed(2) + '" y1="' + (90 + r1 * sn).toFixed(2) + '" x2="' + (90 + r2 * c).toFixed(2) + '" y2="' + (90 + r2 * sn).toFixed(2) + '"/>'; } return t; })();
   function dersNo(r) { return parseInt(r[1], 10) || 0; }
-  function sonrakiOkul(C) {
-    for (var i = 1; i <= 30; i++) {
+  var SOK = {};
+function sonrakiOkul(C) { var ds = iso(C.d); if (SOK.ds !== ds || SOK.y !== C.y) SOK = { ds: ds, y: C.y, v: sonrakiOkul0(C) }; return SOK.v; }
+function sonrakiOkul0(C) {
+  for (var i = 1; i <= 120; i++) {
       var d = gunEkle(C.d, i), g = gunBilgi(C.y, d);
       if (g.tip === 'ders' && g.ders.length) {
         var gn = GUN[d.getDay()], uz = i > 3, et = i === 1 ? 'Yarın' : (uz ? d.getDate() + ' ' + AY[d.getMonth()] + ' ' + gn : gn);
@@ -328,7 +342,7 @@
   }
   function logoBar(C, alt) {
     var d = C.d, ad = (C.y && C.y.kisi && C.y.kisi.ad) || '', okul = (C.y && C.y.okul) || 'Yaşar Doğu Öğretmen', th = oku(K.tema) || 'oto', hf = egitimHaftasi(C);
-    return '<div class="bar"><button class="who0" id="ob" type="button" aria-label="Menü ve profil"><span class="lg"><img src="' + LOGO + '" alt=""></span><span class="nm"><b>' + esc(ad || okul) + '</b><span>' + esc(ad ? okul : alt) + '</span></span><svg class="ochv" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+    return '<div class="bar"><button class="who0" id="ob" type="button" aria-label="Menüyü aç"><svg class="uc" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="lg"><img src="' + LOGO + '" alt=""></span><span class="nm"><b>' + esc(ad || okul) + '</b><span>' + esc(ad ? okul : alt) + '</span></span></button>'
       + '<div class="r"><div class="dtx"><b class="d">' + GKISA[d.getDay()] + '</b>' + d.getDate() + ' ' + AYK[d.getMonth()] + (hf ? '<em class="hf">' + hf + '. hafta</em>' : '') + '</div>'
       + '<button class="ib" id="tb" type="button" aria-label="Tema: ' + TEMA_AD[th] + ' (değiştirmek için dokun)"><svg viewBox="0 0 24 24">' + TEMA_IK[th] + '</svg></button></div></div>';
   }
@@ -475,8 +489,12 @@
     // 1) Bugün sende
     if (planli && C.gb.tip === 'ders' && C.gb.ders.length && !bitti) {
       var n = 0, ilk = 0, i;
-      for (i = 1; i <= C.gb.ders.length; i++) if (hucreAl(y, C.gb.wd, i, C.gb.ds)) { n++; if (!ilk) ilk = i; }
-      if (n) { var ih = hucreAl(y, C.gb.wd, ilk); out.push({ k: 'Bugün sende', t: 'Bugün ' + n + ' dersin var', s: 'İlk dersin ' + C.gb.ders[ilk - 1][1] + saatEk(C.gb.ders[ilk - 1][1]) + (ih ? ', ' + ih.sinif : ''), dt: 'gun:' + bg }); }
+      var kal = 0;
+    for (i = 1; i <= C.gb.ders.length; i++) if (hucreAl(y, C.gb.wd, i, C.gb.ds)) { n++; if (C.T < mdk(C.gb.ders[i - 1][2]) * 60) { kal++; if (!ilk) ilk = i; } }
+    if (kal) {
+      var ih = hucreAl(y, C.gb.wd, ilk, C.gb.ds), ib = C.gb.ders[ilk - 1], sn = ih ? ', ' + ih.sinif : '', icinde = C.T >= mdk(ib[1]) * 60;
+      out.push({ k: 'Bugün sende', t: kal === n ? 'Bugün ' + n + ' dersin var' : (kal === 1 ? (icinde ? 'Bugünkü son dersindesin' : 'Bugün son bir dersin kaldı') : 'Bugün ' + kal + ' dersin kaldı'), s: (icinde ? 'Şu an ' + ilk + '. ders' : (kal === n ? 'İlk dersin ' : 'Sıradaki ') + ib[1] + saatEk(ib[1])) + sn, dt: 'gun:' + bg });
+    }
     }
     // 1b) Ders doldurma: yalnız bugün kendi doldurması varsa ve bitmediyse
     var bdl = benimDoldurma(C);
@@ -724,14 +742,14 @@
   function sDuyuru(C) {
     var l = duyuruListe(C.y); if (!l.length) return '';
     var bg = C.gb.ds, yeni = l.filter(function (d) { return yeniMi(duyuruAnahtar(d)); }).length;
-    return '<div class="sec" data-k="notes">' + secH('Okulda neler var', yeni ? yeni + ' yeni' : '') + '<div class="nws">' + l.map(function (d, di) {
+    return '<div class="sec" data-k="notes">' + secH('Okulda neler var', yeni ? yeni + ' yeni' : '') + '<div class="nws">' + l.slice(0, 3).map(function (d, di) {
       var par = metinVeLink(String(d.metin || '')), z = d.tarih === bg ? 'Bugün' : (d.tarih ? gunAyK(d.tarih) : '');
       if (saatOk(d.saat)) z += (z ? ', ' : '') + d.saat;
       var ad = { etkinlik: 'Etkinlik', hatirlatma: 'Hatırlatma' }[d.tur] || 'Okuldan', c = ONE_RENK[ad === 'Okuldan' ? 'Duyuru' : ad];
-      return '<div class="nc" style="--c:' + c + '" data-dt="du:' + di + '"><span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true">' + NIK[ad] + '</svg></span><div class="a"><b>' + esc(d.baslik) + (yeniMi(duyuruAnahtar(d)) ? '<i class="dot"></i>' : '') + '</b>' + (par.metin ? '<span class="s">' + esc(par.metin) + '</span>' : '') + par.linkler.map(linkHTML).join('') + '</div><span class="z">' + esc(z) + '</span></div>';
-    }).join('') + '</div></div>';
-  }
-  function sAkis(C, mine, baslik) {
+      return '<div class="nc" style="--c:' + c + '" data-dt="du:' + di + '"><span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true">' + NIK[ad] + '</svg></span><div class="a"><b>' + esc(d.baslik) + (yeniMi(duyuruAnahtar(d)) ? '<i class="dot"></i>' : '') + '</b>' + (par.metin ? '<span class="s">' + esc(par.metin) + '</span>' + devam(par.metin) : '') + par.linkler.map(linkHTML).join('') + '</div><span class="z">' + esc(z) + '</span></div>';
+}).join('') + '</div>' + (l.length > 3 ? '<button class="lk" type="button" data-go-tab="3">Bütün duyurular (' + l.length + ')</button>' : '') + '</div>';
+}
+function sAkis(C, mine, baslik) {
     if (C.gb.tip !== 'ders' || !C.sc.length) return '';
     var nBen = 0, nCov = 0, yer = mine ? nobetYer(C.y, C.gb.wd, C.gb.ds) : '';
     C.gb.ders.forEach(function (x, i) { if (C.MY[i + 1]) nBen++; if (C.COV[i + 1]) nCov++; });
@@ -776,27 +794,33 @@
       if (es) return '<div class="sec" data-k="nobet">' + secH('Bugün nöbetçi', 'liste güncel değil') + '<div class="rows"><div class="rw nbes"><div class="a"><b>Bugünün nöbetçi listesi henüz yayında değil</b><span class="s">Okul yönetimi güncelleyince burada görünür' + (es.z ? ' · son güncelleme ' + es.z : '') + '</span></div></div></div></div>';
     }
     if (!nbl.length || C.gb.tip !== 'ders') return '';
-    return '<div class="sec" data-k="nobet">' + secH('Bugün nöbetçi', nbl.length + ' kişi') + '<div class="rows">' + nbl.map(function (k, ki) {
+    return '<div class="sec" data-k="nobet">' + secH('Bugün nöbetçi', nbl.length + ' kişi') + '<div class="rows iki">' + nbl.map(function (k, ki) {
       return '<div class="rw' + (C.ben && norm(k.ad) === C.ben ? ' me' : '') + '" data-dt="nb:' + ki + '"><div class="a"><b>' + esc(k.ad) + '</b></div><span class="z">' + esc(k.yer || '') + '</span></div>';
-    }).join('') + '</div><div class="paysat">' + payBtn('nobg', 'Günlük liste resmi') + (nobHafta(C).length > 1 ? payBtn('nobh', 'Haftalık liste resmi') : '') + '</div></div>';
+    }).join('') + '</div><div class="paysat">' + payBtn('nobg', 'Günlük liste') + (nobHafta(C).length > 1 ? payBtn('nobh', 'Haftalık liste') : '') + '</div></div>';
   }
   // Slaytın hemen altındaki kısa özet (yalnız kendi doldurması varsa)
   function doldurmaSerit(C) {
     var l = benimDoldurma(C); if (!l.length) return '';
-    return '<button type="button" class="cvs" data-dt="dn:' + C.gb.ds + ':' + l[0].no + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h10M9 8h5"/></svg></span><span class="tx"><small>Ders doldurma</small><b>' + esc(cvOzet(l)) + '</b></span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button>';
+    return '<button type="button" class="cvs" data-dt="dn:' + C.gb.ds + ':' + l[0].no + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h10M9 8h5"/></svg></span><span class="tx"><small>Ders doldurma</small>' + l.map(function (x) { return '<b data-dt="dn:' + C.gb.ds + ':' + x.no + '">' + x.no + '. ders · ' + esc(x.bas) + (x.sinif ? ' · ' + esc(x.sinif) : '') + '</b>'; }).join('') + '</span><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></button>';
   }
   // Herkese açık günlük liste: gelmeyen öğretmen yerine giren nöbetçiler (saat imleci tick() içinde ilerler)
   function sDoldurmaToplu(C) {
     if (C.gb.tip !== 'ders') return '';
-    var l = topluDoldurma(C.y, C.gb.ds); if (!l.length) return '';
-    var ds = C.gb.ds;
-    var rows = l.map(function (x) {
-      var r = C.gb.ders[x.saat - 1]; if (!r) return '';
+    var l = topluDoldurma(C.y, C.gb.ds).filter(function (x) { return C.gb.ders[x.saat - 1]; }); if (!l.length) return '';
+    var ds = C.gb.ds, gr = {}, bitti = [], kalan = [];
+    l.forEach(function (x) { (gr[x.saat] = gr[x.saat] || []).push(x); });
+    Object.keys(gr).map(Number).sort(function (a, b) { return a - b; }).forEach(function (no) { (mdk(C.gb.ders[no - 1][2]) * 60 <= C.T ? bitti : kalan).push(no); });
+    function satir(x) {
       var sen = C.ben && norm(x.giren) === C.ben;
-      return '<div class="cr' + (sen ? ' me' : '') + '" data-s="' + mdk(r[1]) * 60 + '" data-e="' + mdk(r[2]) * 60 + '"' + (sen ? ' data-dt="dn:' + ds + ':' + x.saat + '"' : '') + '><div class="sa"><b>' + x.saat + '. ders</b><small>' + esc(r[1]) + '</small></div><div class="sn"' + kdA(x.sinif) + '>' + esc(x.sinif || '·') + '</div><div class="nm"><small class="g">' + esc(x.yerine ? x.yerine + ' yerine' : 'Gelmeyen öğretmen yerine') + '</small><span class="d2">' + esc(x.giren) + '</span><small class="k"></small></div></div>';
-    }).join('');
-    if (!rows) return '';
-    return '<div class="sec" data-k="dolt">' + secH('Bugün ders doldurma', l.length + ' ders') + '<div class="cvhd"><i></i>Gelmeyen öğretmenlerin yerine giren nöbetçiler</div><div class="tl2"><div class="rl"><i></i></div><div class="im"><b></b></div>' + rows + '</div></div>';
+      return '<div class="dg-s' + (sen ? ' me' : '') + '"' + (sen ? ' data-dt="dn:' + ds + ':' + x.saat + '"' : '') + '><b class="sn"' + kdA(x.sinif) + '>' + esc(x.sinif || '·') + '</b><span><b>' + esc(x.giren) + (sen ? ' (sen)' : '') + '</b><small>' + esc(x.yerine ? x.yerine + ' yerine' : 'Gelmeyen öğretmen yerine') + '</small></span></div>';
+    }
+    function grup(no, acik) {
+      var r = C.gb.ders[no - 1], g = gr[no], ben = g.some(function (x) { return C.ben && norm(x.giren) === C.ben; });
+      return '<details class="cr dgr' + (ben ? ' ben' : '') + '" data-s="' + mdk(r[1]) * 60 + '" data-e="' + mdk(r[2]) * 60 + '"' + (acik || ben ? ' open' : '') + '><summary><b class="d">' + no + '. ders</b><small>' + esc(r[1]) + '</small><small class="k"></small><em>' + g.length + ' sınıf</em></summary>' + g.map(satir).join('') + '</details>';
+    }
+    return '<div class="sec" data-k="dolt">' + secH('Bugün ders doldurma', l.length + ' ders')
+      + (kalan.length ? '<div class="tl2"><div class="rl"><i></i></div><div class="im"></div>' + kalan.map(function (no, i) { return grup(no, i === 0); }).join('') + '</div>' : '')
+      + (bitti.length ? '<details class="dbit"><summary>Biten ' + bitti.length + ' ders saati</summary>' + bitti.map(function (no) { return '<h4>' + no + '. ders</h4>' + gr[no].map(satir).join(''); }).join('') + '</details>' : '') + '</div>';
   }
   function haberAnahtar(h) { return 'h:' + h.baslik + '|' + (h.kat || ''); }
   function sPanoOzet(C) {
@@ -811,7 +835,8 @@
     var o = onbellek(), yazi = 'Henüz güncellenmedi';
     if (o) yazi = (durum.ag === 'cevrimdisi' ? 'Çevrimdışı, son bilgi ' : (durum.ag === 'bekle' ? 'Çok sık yenilendi, son bilgi ' : 'Güncellendi ')) + zamanStr(o.t);
     if (durum.yenileniyor) yazi = 'Yenileniyor…';
-    return bayatSerit() + '<div class="stamp' + (durum.ag !== 'ok' ? ' off' : '') + '"><i></i><span>' + esc(yazi) + '</span><button type="button" id="yn">Yenile</button></div>';
+    var es = bayatSerit(); if (es) return es;
+return '<div class="stamp' + (durum.ag !== 'ok' ? ' off' : '') + '"><i></i><span>' + esc(yazi) + '</span><button type="button" id="yn">Yenile</button></div>';
   }
 
   // ---- Takvim modeli: tüm kayıtlar tek listede (sınav, etkinlik, tatil, özel gün)
@@ -865,7 +890,7 @@
     if (!o || !Array.isArray(o.liste)) o = (KZ.idx && Array.isArray(KZ.idx.hafta)) ? { liste: KZ.idx.hafta } : null;
     var w = o ? o.liste.filter(function (h) { return h && ISODT.test(h.bas || '') && ISODT.test(h.bit || '') && +h.n > 0; }).sort(function (a, b) { return a.bas < b.bas ? -1 : 1; }) : [];
     // Panelin yayınladığı eğitim yılı tarihleri öncelikli; yayın yoksa MEB hafta listesinden (4+ hafta) türetilir.
-    var pb = ortak(C.y, 'egitimyili'), pv = pb && ISODT.test(pb.bas || '') && ISODT.test(pb.d1bit || '') && ISODT.test(pb.d2bas || '') && ISODT.test(pb.bit || '') && pb.bas < pb.d1bit && pb.d1bit < pb.d2bas && pb.d2bas < pb.bit;
+    var pb = eyYayin(C.y), pv = !!pb;
     if (pv || w.length > 4) {
       var ds = C.gb.ds, i, wn = 0, bas, bit, t1, t2;
       if (pv) { bas = pb.bas; bit = pb.bit; t1 = pb.d1bit; t2 = pb.d2bas; }
@@ -894,18 +919,18 @@
       + kvH(e.t1 && C.gb.ds <= e.t1 ? '1. dönem sonu (karne)' : 'Eğitim yılı sonu (karne)', gunAy(e.t1 && C.gb.ds <= e.t1 ? e.t1 : e.bit)) + kvH('Yıl başı – yıl sonu', aralik(e.bas, e.bit)) + '</div>';
     dtGoster('Eğitim yılı', h);
   }
-  function okulaDonus(y, d0) { for (var i = 0; i < 60; i++) { var d = gunEkle(d0, i); try { if (gunBilgi(y, d).tip === 'ders') return d; } catch (e) {} } return null; }
+  function okulaDonus(y, d0) { for (var i = 0; i < 120; i++) { var d = gunEkle(d0, i); try { if (gunBilgi(y, d).tip === 'ders') return d; } catch (e) {} } return null; }
   function dtTatil(bas) {
     var C = CTX || baglam(), th = ortak(C.y, 'tatil'), t = th && Array.isArray(th.liste) ? th.liste.filter(function (x) { return x && x.bas === bas; })[0] : null; if (!t) return;
     var bit = t.bit || t.bas, N = gunFark(C.gb.ds, bas), sure = gunFark(bas, bit) + 1, d = okulaDonus(C.y, gunEkle(tarihCoz(bit), 1));
-    var h = '<div class="dbig d" style="font-size:26px;line-height:1.15">' + esc(String(t.ad || 'Tatil')) + '</div><div class="dsub">' + esc(aralik(bas, bit)) + '</div><div class="kvs">'
+    var h = '<div class="dbig d" style="font-size:24px;line-height:1.15">' + esc(String(t.ad || 'Tatil')) + '</div><div class="dsub">' + esc(aralik(bas, bit)) + '</div><div class="kvs">'
       + kvH('Kalan gün', N <= 1 ? 'Yarın' : N + ' gün') + kvH('Tatil süresi', sure + ' gün') + (d ? kvH('Okulun açılışı', GUN[d.getDay()] + ', ' + gunAy(iso(d))) : '') + '</div>';
     dtGoster('Sonraki tatil', h);
   }
   function dtHaftaSonu() {
     var C = CTX || baglam(), d = okulaDonus(C.y, C.d); if (!d) return;
     var G = gunBilgi(C.y, d), ilk = G.ders && G.ders[0] ? G.ders[0][1] : '', l = sinavGorunen(C, olaylar(C.y));
-    var h = '<div class="dbig d" style="font-size:26px;line-height:1.15">' + GUN[d.getDay()] + ', ' + gunAy(iso(d)) + '</div><div class="dsub">' + (ilk ? 'İlk ders ' + esc(ilk) + saatEk(ilk) : 'Okul açılıyor') + '</div>';
+    var h = '<div class="dbig d" style="font-size:24px;line-height:1.15">' + GUN[d.getDay()] + ', ' + gunAy(iso(d)) + '</div><div class="dsub">' + (ilk ? 'İlk ders ' + esc(ilk) + saatEk(ilk) : 'Okul açılıyor') + '</div>';
     if (l.length) { h += '<div class="rows" style="margin-top:20px">'; l.forEach(function (o) { h += dtSatir(olayKodu(o), sinavKt(C, o), o.ad, o.hafta ? aralik(o.bas, o.bit) : gunAy(o.bas) + (sinavAlt(o, 1) ? ' · ' + sinavAlt(o, 1) : ''), ''); }); h += '</div>'; }
     dtGoster('Gelecek hafta', h);
   }
@@ -937,6 +962,8 @@
     return 'M' + kdF(kdPt(a0, rO)) + 'A' + rO + ' ' + rO + ' 0 ' + big + ' 1 ' + kdF(kdPt(a1, rO)) + 'L' + kdF(kdPt(a1, rI)) + 'A' + rI + ' ' + rI + ' 0 ' + big + ' 0 ' + kdF(kdPt(a0, rI)) + 'Z';
   }
   function gunSinif(x, planli) { return x.m ? esc(x.m.sinif) : (planli ? 'Boş' : ''); }
+  function dersKisa(d) { return d ? dersTam(d).replace(/ \(seçmeli\)$/, '') : ''; }
+  function gunSinifAd(x, planli) { var d = x.m && x.m.ders ? dersKisa(x.m.ders) : ''; return gunSinif(x, planli) + (d ? '<em> · ' + esc(d) + '</em>' : ''); }
 
   // 0.16.2 kadran merkezi: saat dokusu (ışınlar, halkalar, altın saat noktaları), 12 konumunda "durum penceresi", altta dijital saat
   function kdMerkez(bugun, nles, ilkSaat) {
@@ -974,8 +1001,8 @@
     var lej = '<div class="kdl">' + (planli ? '<span><i class="a"></i>Dersim</span>' : '<span><i class="b"></i>Ders</span>') + (hasCv ? '<span><i class="e"></i>Doldurma</span>' : '') + (hasBos ? '<span><i class="d"></i>Boş saat</span>' : '') + '<span><i class="t"></i>Teneffüs</span>' + (bugun ? '<span><i class="c"></i>Şimdi</span>' : '') + '</div>';
     return '<div class="dial kdy" id="gs" data-bg="' + (bugun ? 1 : 0) + '">' + sv + '<div class="dc"><span class="dk">' + (bugun ? '' : 'Ders programı') + '</span><b class="dn d">' + (bugun ? '' : les.length + ' ders') + '</b><span class="dd">' + (bugun ? '' : esc(ilk.r[2] + ' – ' + son.r[3])) + '</span></div></div>' + lej;
   }
-  // ---- 0.14.0 Günüm: yeni gösterimler (Şerit, Hat, Gün takvimi, Odak)
-  var GV_GECERLI = ['b', 'v', 'd', 'e', 'f', 'g', 'h'];
+  // ---- 0.14.0 Günüm: yeni gösterimler (Şerit, Hat)
+  var GV_GECERLI = ['b', 'v', 'd', 'e', 'f'];
   function gvDeger() { var v = oku(K.gun); return GV_GECERLI.indexOf(v) >= 0 ? v : 'v'; }
   function gvAyarAc() {
     AYOP.gor = true; ayarAc();
@@ -1013,25 +1040,8 @@
       });
       h += '</div>';
       h += (bugun ? '<i class="gzh-tr" style="display:none"></i>' : '') + '</div>';
-    } else if (st === 'g') {
-      var a0m = Math.floor(A0 / 3600) * 60, z0m = Math.ceil(Z0 / 3600) * 60, ppm = 1.25;
-      h = h.replace('data-a0="' + A0 + '"', 'data-a0="' + a0m + '" data-pp="' + ppm + '"');
-      h += '<div class="gzl" data-gz="hat"></div><div class="gzc" style="height:' + ((z0m - a0m) * ppm) + 'px">';
-      for (var t = a0m; t <= z0m; t += 60) h += '<div class="gzc-h" style="top:' + ((t - a0m) * ppm) + 'px"><span>' + f2(t / 60) + ':00</span></div>';
-      for (var j = 1; j < n; j++) { var g2 = mdk(les[j].r[2]) - mdk(les[j - 1].r[3]); if (g2 >= 30) h += '<div class="gzc-g" style="top:' + ((mdk(les[j - 1].r[3]) - a0m) * ppm) + 'px;height:' + (g2 * ppm) + 'px">uzun ara · ' + g2 + ' dk</div>'; }
-      les.forEach(function (x) {
-        var s0 = mdk(x.r[2]), e0 = mdk(x.r[3]);
-        h += '<button type="button" class="gzx gzc-b' + gzMod(x, planli) + '"' + gzOz(x, planli, ds) + ' style="top:' + ((s0 - a0m) * ppm + 1) + 'px;height:' + ((e0 - s0) * ppm - 2) + 'px"><u></u><span><b>' + x.no + '. ders</b><small>' + esc(x.r[2] + '–' + x.r[3]) + (x.cv ? ' · doldurma' : '') + '</small></span><em' + (x.m ? kdA(x.m.sinif) : '') + '>' + esc(gzSn(x, planli)) + '</em></button>';
-      });
-      if (bugun) h += '<div class="gzc-n" style="display:none"><b></b></div>';
-      h += '</div>';
-    } else {
-      var C2 = 282.7;
-      h += '<div class="gzo-d">' + les.map(function (x) { return '<button type="button" class="gzx gzo-k' + gzMod(x, planli) + '"' + gzOz(x, planli, ds) + '>' + esc(gzSn(x, planli) || (x.no + '.')) + '</button>'; }).join('') + '</div>';
-      h += '<div class="gzo-c"><div class="gzo-r"><svg viewBox="0 0 104 104" aria-hidden="true"><circle class="t" cx="52" cy="52" r="45"/><circle class="p" cx="52" cy="52" r="45" stroke-dasharray="' + C2 + '" stroke-dashoffset="' + C2 + '"/></svg><div><b data-gz="rn"></b><span data-gz="rl"></span></div></div><div class="gzo-i"><small data-gz="kick">' + (bugun ? '' : esc(etiket)) + '</small><b class="gzbg" data-gz="big">' + (bugun ? '' : n + ' ders') + '</b><span class="al" data-gz="alt">' + (bugun ? '' : esc(les[0].r[2] + ' – ' + les[n - 1].r[3])) + '</span><span class="al" data-gz="snr"></span></div></div>';
-      h += '<div class="gzo-s"><div data-gz="sp"><span>Önceki</span><b></b></div><div data-gz="sn"><span>Sonraki</span><b></b></div></div>';
-    }
-    return h + '</div>';
+      }
+return h + '</div>';
   }
   // Hat: istasyon dairesi, hücre genişliğine göre 26–38 px (dar ekranda küçülür, şube adı sığsın diye)
   function hatBoyut(el) {
@@ -1094,43 +1104,23 @@
       hat.className = 'gzl' + hc;
       hat.innerHTML = '<i></i><b>' + esc(faz === 'd' ? 'Şu an · ' + cur.dataset.no + '. ders' : (faz === 't' ? 'Teneffüs · ' + sureTxt(+nxt.dataset.s - T) : (faz === 'o' ? 'Ders başlamadan ' + sureTxt(+nxt.dataset.s - T) : 'Dersler bitti'))) + '</b><span>' + esc(faz === 'd' ? 'kalan ' + sureTxt(+cur.dataset.e - T) : (faz === 'b' ? n + ' ders tamamlandı' : (faz === 't' ? 'sonra ' + nxt.dataset.no + '. ders ' + bas(nxt) : nxt.dataset.no + '. ders ' + bas(nxt)))) + '</span>';
     }
-    // Gün takvimi
-    var gn = rt.querySelector('.gzc-n');
-    if (gn) { var pp = +rt.dataset.pp || 1.25, y = (T / 60 - A0) * pp, hz = rt.querySelector('.gzc').offsetHeight; if (y >= 0 && y <= hz) { gn.style.display = ''; gn.style.top = y.toFixed(1) + 'px'; gn.querySelector('b').textContent = f2h(T); } else gn.style.display = 'none'; }
-    // Odak
-    var rg = rt.querySelector('.gzo-r .p');
-    if (rg) {
-      var rn, rl, rf;
-      if (faz === 'd') { rn = Math.ceil((+cur.dataset.e - T) / 60); rl = 'dk kaldı'; rf = pct; }
-      else if (faz === 't') { rn = Math.ceil((+nxt.dataset.s - T) / 60); rl = 'dk teneffüs'; rf = pct; }
-      else if (faz === 'o') { rn = Math.ceil((+nxt.dataset.s - T) / 60); rl = 'dk sonra'; rf = 0; }
-      else { rn = '✓'; rl = 'bitti'; rf = 1; }
-      if (typeof rn === 'number' && rn >= 100) { rn = Math.floor(rn / 60); rl = 'sa sonra'; }
-      put('rn', String(rn)); put('rl', rl);
-      rg.style.strokeDashoffset = (282.7 * (1 - rf)).toFixed(1);
-      var sp = rt.querySelector('[data-gz="sp"]'), sx = rt.querySelector('[data-gz="sn"]');
-      function yaz2(el, k) { el.classList.toggle('dim', !k); el.querySelector('b').textContent = k ? k.dataset.no + '. ders · ' + (k.dataset.c || '—') : '—'; }
-      var oncek = faz === 'd' ? (ci > 0 ? xs[ci - 1] : null) : prv, sonra = faz === 'd' ? (nxt || null) : (faz === 'b' ? null : nxt);
-      if (faz === 'd') { oncek = ci > 0 ? xs[ci - 1] : null; }
-      if (sp) yaz2(sp, oncek); if (sx) yaz2(sx, sonra);
     }
-  }
 
   function gunGovde(les, C, bugun, ds, planli) {
     les.forEach(function (x) { x.ds = ds; });
     var st = gvDeger();
     if (st === 'd') return gunKadran(les, bugun, planli);
-    if (st === 'e' || st === 'f' || st === 'g' || st === 'h') return gunYeni(st, les, C, bugun, ds, planli);
+    if (st === 'e' || st === 'f') return gunYeni(st, les, C, bugun, ds, planli);
     if (st === 'v') {
       var hv = '<div class="gakis" id="gs" data-bg="' + (bugun ? 1 : 0) + '"><div class="grl"></div>';
       les.forEach(function (x, i) {
         if (i) hv += '<div class="gp" data-s="' + mdk(les[i - 1].r[3]) * 60 + '" data-e="' + mdk(x.r[2]) * 60 + '"></div>';
-        hv += '<button type="button" class="gx gv' + (x.m ? ' my' : (planli ? ' bos' : '')) + (x.cv ? ' cv' : '') + '" data-s="' + mdk(x.r[2]) * 60 + '" data-e="' + mdk(x.r[3]) * 60 + '" data-dt="ak:' + ds + ':' + x.ri + '"><span class="tm"><b>' + esc(x.r[2]) + '</b><small>' + esc(x.r[3]) + '</small></span><span class="a"><b>' + x.no + '. ders</b>' + (x.cv ? '<span class="tg2">doldurma</span>' : '') + '<span class="k"></span></span><span class="c"' + (x.m ? kdA(x.m.sinif) : '') + '>' + gunSinif(x, planli) + '</span><i class="pb"><u></u></i></button>';
+        hv += '<button type="button" class="gx gv' + (x.m ? ' my' : (planli ? ' bos' : '')) + (x.cv ? ' cv' : '') + '" data-s="' + mdk(x.r[2]) * 60 + '" data-e="' + mdk(x.r[3]) * 60 + '" data-dt="ak:' + ds + ':' + x.ri + '"><span class="tm"><b>' + esc(x.r[2]) + '</b><small>' + esc(x.r[3]) + '</small></span><span class="a"><b>' + x.no + '. ders</b>' + (x.cv ? '<span class="tg2">doldurma</span>' : '') + '<span class="k"></span></span><span class="c"' + (x.m ? kdA(x.m.sinif) : '') + '>' + gunSinifAd(x, planli) + '</span><i class="pb"><u></u></i></button>';
       });
       return hv + '<div class="gnd" aria-hidden="true"><i></i></div></div>';
     }
     return '<div class="glist" id="gs" data-bg="' + (bugun ? 1 : 0) + '">' + les.map(function (x) {
-      return '<button type="button" class="gx gr' + (x.m ? ' my' : (planli ? ' bos' : '')) + (x.cv ? ' cv' : '') + '" data-s="' + mdk(x.r[2]) * 60 + '" data-e="' + mdk(x.r[3]) * 60 + '" data-dt="ak:' + ds + ':' + x.ri + '"><span class="tm">' + esc(x.r[2]) + '</span><span class="a"><b>' + x.no + '. ders</b>' + (x.cv ? '<span class="tg2">doldurma</span>' : '') + '<span class="k"></span></span><span class="c"' + (x.m ? kdA(x.m.sinif) : '') + '>' + gunSinif(x, planli) + '</span><i class="pb"><u></u></i></button>';
+      return '<button type="button" class="gx gr' + (x.m ? ' my' : (planli ? ' bos' : '')) + (x.cv ? ' cv' : '') + '" data-s="' + mdk(x.r[2]) * 60 + '" data-e="' + mdk(x.r[3]) * 60 + '" data-dt="ak:' + ds + ':' + x.ri + '"><span class="tm">' + esc(x.r[2]) + '</span><span class="a"><b>' + x.no + '. ders</b>' + (x.cv ? '<span class="tg2">doldurma</span>' : '') + '<span class="k"></span></span><span class="c"' + (x.m ? kdA(x.m.sinif) : '') + '>' + gunSinifAd(x, planli) + '</span><i class="pb"><u></u></i></button>';
     }).join('') + '</div>';
   }
 
@@ -1275,10 +1265,14 @@
     G.sc.forEach(function (r, ri) { if (r[0] !== 'ders') return; var no = dersNo(r), m = G.MY[no] || G.COV[no]; les.push({ r: r, ri: ri, no: no, m: m, cv: !!G.COV[no] }); if (m) { benim++; if (G.COV[no]) dols++; } else bos.push(no); });
     var seg = '<div class="sg" id="gv"><button type="button" data-v="b"' + (bugun ? ' class="on"' : '') + (C.gb.tip !== 'ders' ? ' disabled' : '') + '>Bugün</button>' + (H.nx ? '<button type="button" data-v="y"' + (bugun ? '' : ' class="on"') + '>' + esc(H.nx.kisa) + '</button>' : '') + '</div>';
     var alt = les.length + ' ders' + (planli ? ', ' + (benim - dols) + ' sende' + (dols ? ', ' + dols + ' doldurma' : '') : '');
-    var h = '<div class="sec" data-k="akis"><h2>Günüm<span>' + esc(alt) + '</span></h2>' + seg;
+    var h = '<div class="sec" data-k="akis"><div class="bsk"><h2>Günüm<span>' + esc(alt) + '</span></h2>' + seg + '</div>';
     var shf = olaylar(C.y).filter(function (o) { return o.hafta && o.bas <= ds && ds <= o.bit; })[0];
     if (G.gb.gecici || G.gb.yarim || shf) h += '<div class="chp" style="margin:12px 0 0">' + (shf ? '<span style="background:#7F62E038;background:color-mix(in srgb,#7F62E0 22%,transparent)">' + esc(shf.ad) + '</span>' : '') + (G.gb.yarim ? '<span>Yarım gün' + (G.gb.ad ? ', ' + esc(G.gb.ad) : '') + '</span>' : '') + (G.gb.gecici ? '<span>' + esc(G.gb.gecici) + '</span>' : '') + '</div>';
-    var gg = gunGovde(les, C, bugun, ds, planli), kdLej = '', st0 = gvDeger(), li = gg.indexOf('<div class="kdl">');
+    if (planli && !benim) { // o gün hiç dersi yok: yedi satır "Boş" yerine tek kart
+  var nb0 = nxBilgi(C), sr = nb0.ser, yr0 = nobetYer(C.y, G.gb.wd, ds);
+  return h + '<div class="bosg"><b class="d">' + (bugun ? 'Bugün' : esc(H.nx ? H.nx.kisa : GUN[tarihCoz(ds).getDay()])) + ' dersin yok</b>' + (yr0 ? '<span>Nöbet yerin: ' + esc(yr0) + '</span>' : '') + (sr ? '<button type="button" class="lk" data-dt="ak:' + esc(sr.ds) + ':' + sr.ri + '">Sıradaki: ' + esc(sr.etiket || 'Bugün') + ' ' + esc(sr.bas) + ', ' + esc(sr.sinif) + '</button>' : '') + '</div></div>';
+}
+var gg = gunGovde(les, C, bugun, ds, planli), kdLej = '', st0 = gvDeger(), li = gg.indexOf('<div class="kdl">');
     if (st0 === 'd' && li >= 0) { kdLej = gg.slice(li); gg = gg.slice(0, li); }
     h += gg;
     h += '<button type="button" class="gvh" data-gvay aria-label="Görünümü değiştirmek için dokun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>Görünümü değiştirmek için dokun</button>';
@@ -1301,7 +1295,7 @@
     if (!olaylar(C.y).length) return '';
     var bg = C.gb.ds, bit = YK === 0 ? iso(gunEkle(pazartesi(C.d), 6)) : iso(new Date(C.d.getFullYear(), C.d.getMonth() + 1, 0));
     var l = olaylar(C.y).filter(function (o) { return o.bit >= bg && o.bas <= bit; }).slice(0, 12);
-    var h = '<div class="sec" data-k="yk"><h2>Yaklaşanlar<span>' + (l.length ? l.length + ' kayıt' : '') + '</span></h2><div class="sg" id="yk"><button type="button" data-v="0"' + (YK === 0 ? ' class="on"' : '') + '>Bu hafta</button><button type="button" data-v="1"' + (YK === 1 ? ' class="on"' : '') + '>Bu ay</button></div>';
+    var h = '<div class="sec" data-k="yk"><div class="bsk"><h2>Yaklaşanlar<span>' + (l.length ? l.length + ' kayıt' : '') + '</span></h2><div class="sg" id="yk"><button type="button" data-v="0"' + (YK === 0 ? ' class="on"' : '') + '>Bu hafta</button><button type="button" data-v="1"' + (YK === 1 ? ' class="on"' : '') + '>Bu ay</button></div></div>';
     if (!l.length) return h + '<div class="empty" style="padding:22px 0 0;text-align:left"><b style="font-size:15px">' + (YK === 0 ? 'Bu hafta' : 'Bu ay') + ' kayıt yok</b></div>' + siradakiKayit(C, bit) + '<button class="lk" type="button" data-go-tab="2">Takvimi aç</button></div>';
     h += '<div class="ystrip">' + l.map(function (o) {
       var ds = o.bas < bg ? bg : o.bas;
@@ -1340,8 +1334,7 @@
     var y = C.y, base = new Date(C.d.getFullYear(), C.d.getMonth() + MO, 1), ol = olaylar(y), ym = iso(base).slice(0, 7);
     var first = (base.getDay() + 6) % 7, dim = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate(), kf = KFM[KF] || '';
     var h = '<div class="chips kf" id="kf">' + ['Tümü', 'Sınav', 'Etkinlik', 'Tatil', 'Özel gün', 'Nöbetim'].map(function (c) { return '<button type="button"' + (KF === c ? ' class="on"' : '') + '>' + (KFM[c] ? katIk(KFM[c]) : '') + c + '</button>'; }).join('') + '</div>';
-    h += ayListe(ol, base, kf);
-    h += '<div class="mg">' + ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(function (g) { return '<span class="mh">' + g + '</span>'; }).join('');
+    var suz = h; h = '<div class="mg">' + ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(function (g) { return '<span class="mh">' + g + '</span>'; }).join('');
     for (var i = 0; i < first; i++) h += '<span class="mc out"></span>';
     for (var g = 1; g <= dim; g++) {
       var d = new Date(base.getFullYear(), base.getMonth(), g), ds = iso(d), wd = d.getDay() || 7, ks = {}, tat = false;
@@ -1350,9 +1343,8 @@
       if (gunBilgi(y, d).tip === 'ders' && nobetYer(y, wd, ds)) ks.nobet = 1;
       var dots = Object.keys(KAT).filter(function (k) { return ks[k] && (!kf || kf === k); });
       h += '<button type="button" class="mc' + (ds === C.gb.ds ? ' td' : '') + (tat && (!kf || kf === 'tatil') ? ' hol' : '') + (exw && !tat ? ' exw' : '') + (wd > 5 ? ' we' : '') + '" data-dt="gun:' + ds + '"><span>' + g + '</span><em>' + dots.map(function (k) { return '<i style="background:' + KAT[k][1] + '"></i>'; }).join('') + '</em></button>';
-    }
-    h += '</div>';
-    return h;
+}
+return h + '</div>' + suz + ayListe(ol, base, kf);
   }
 
   // ---- Geçmiş: tarihi geçen sınav/etkinlik/tatil kayıtları (yeniden eskiye); panelin 'gecmis' yayını + eldeki kayıtlar
@@ -1415,7 +1407,7 @@
   }
   function dtOlay(i) {
     var o = olaylar(Y())[i]; if (!o) return;
-    var h = '<div class="chp"><span style="background:' + KAT[o.k][1] + '38;background:color-mix(in srgb,' + KAT[o.k][1] + ' 22%,transparent)">' + esc(KAT[o.k][0]) + '</span></div><div class="dbig d" style="font-size:26px;line-height:1.15">' + esc(o.ad) + '</div><div class="dsub">' + esc(aralik(o.bas, o.bit)) + (o.bas === o.bit ? ' · ' + GUN[tarihCoz(o.bas).getDay()] : '') + '</div>';
+    var h = '<div class="chp"><span style="background:' + KAT[o.k][1] + '38;background:color-mix(in srgb,' + KAT[o.k][1] + ' 22%,transparent)">' + esc(KAT[o.k][0]) + '</span></div><div class="dbig d" style="font-size:24px;line-height:1.15">' + esc(o.ad) + '</div><div class="dsub">' + esc(aralik(o.bas, o.bit)) + (o.bas === o.bit ? ' · ' + GUN[tarihCoz(o.bas).getDay()] : '') + '</div>';
     var x = o.x, kv = '';
     if (x) { if (saatOk(x.saat)) kv += kvH('Saat', x.saat); if (x.sinif) kv += kvH('Sınıf', x.sinif); if (x.ders) kv += kvH('Ders', x.ders); if (x.yer) kv += kvH('Yer', x.yer); }
     else if (o.alt) kv += kvH('Not', o.alt);
@@ -1427,9 +1419,9 @@
   function t0HTML(C) {
     var y = C.y;
     if (!y) return damga(C) + '<div class="empty"><b>' + (durum.yenileniyor ? 'Bilgiler getiriliyor' : 'Bilgiler alınamadı') + '</b>' + (durum.yenileniyor ? '' : 'İnternet bağlantısını kontrol edip yenile.') + '</div>';
-    if (eskiMi(onbellek())) return damga(C) + '<div class="empty"><b>Bilgiler eski olduğu için gizlendi</b>Son güncelleme ' + (A.ESKI_GUN || 7) + ' günden önce. İnternete bağlanınca otomatik yenilenir.</div>';
+    if (eskiMi(onbellek())) return '<div class="empty ei-saat"><b>Bilgiler eski olduğu için gizlendi</b>Son güncelleme ' + (A.ESKI_GUN || 7) + ' günden eski. İnternete bağlanınca yenilenir.<button type="button" class="bt2" id="yn">' + (durum.yenileniyor ? 'Yenileniyor…' : 'Yenile') + '</button></div>';
     if (y.yayinDurumu !== 'acik') return damga(C) + '<div class="empty"><b>Yayın şu an kapalı</b>Okul yönetimi açtığında bilgiler burada görünecek.</div>';
-    var p = [dersiz(y) ? sAkis(C, 0, 'Okulun bugünü') : sGunum(C), sNobetci(C), sDoldurmaToplu(C), sDuyuru(C), sYaklasan(C), sPanoOzet(C)].join('');
+    var p = [bugunHatirlat(C), dersiz(y) ? sAkis(C, 0, 'Okulun bugünü') : sGunum(C), sNobetci(C), sDoldurmaToplu(C), sDuyuru(C), sYaklasan(C), sPanoOzet(C)].join('');
     return yeniProgNotu(C) + programBekNotu(C) + sinavSerit(C) + doldurmaSerit(C) + damga(C) + (p || '<div class="empty ei-zarf"><b>Bugün paylaşılan bir şey yok</b>Yeni bir duyuru ya da bilgi paylaşıldığında bu sayfada görünür.</div>');
   }
   function yayinKapali(C) { return !C.y || eskiMi(onbellek()) || C.y.yayinDurumu !== 'acik'; }
@@ -1437,6 +1429,35 @@
   // ---- Programım sekmesi
   var NT = okuJ(K.notlar, []); if (!Array.isArray(NT)) NT = [];
   function notKaydet() { yaz(K.notlar, JSON.stringify(NT)); }
+// Not, “işlendi” işareti, görülenler ve yarım not giriş yapan öğretmenindir. Başkası girince öncekininki adıyla kenara konur, kendisi yeniden girince geri gelir.
+var SAHIPLI = ['notlar', 'isl', 'gorulen', 'taslak', 'yedek'];
+function kisiAnh(y) { return norm(y && y.kisi && y.kisi.ad); }
+function notlariOku() { NT = okuJ(K.notlar, []); if (!Array.isArray(NT)) NT = []; GORULEN = okuJ(K.gorulen, {}) || {}; }
+function sahipYaz(y) { var k = kisiAnh(y); if (k && oku(K.sahip) !== k) yaz(K.sahip, k); } // aynı girişle ad düzeltildiyse notlar kişide kalır
+function sahipGiris(y) {
+  var k = kisiAnh(y), o = oku(K.sahip); if (!k || o === k) return;
+  if (o) SAHIPLI.forEach(function (a) {
+    var v = oku(K[a]), kendi = oku(K[a] + '@' + k);
+    if (v != null) yaz(K[a] + '@' + o, v);
+    if (kendi != null) { yaz(K[a], kendi); sil(K[a] + '@' + k); } else sil(K[a]);
+  });
+  yaz(K.sahip, k); notlariOku();
+}
+var CIKIS = false;
+function cikisHTML() {
+  var ni = Object.keys(okuJ(K.isl, {})).length, v = [NT.length ? NT.length + ' notun' : '', ni ? ni + ' “işlendi” işaretin' : ''].filter(Boolean).join(' ve ');
+  return '<div class="cikis" role="group" aria-label="Çıkış"><b>' + (v ? 'Bu telefonda ' + v + ' var' : 'Bu cihazdan çıkılsın mı?') + '</b><p>' + (v ? 'Kalsın dersen başkası göremez; aynı adla yeniden girince geri gelir.' : 'Yeniden girmek için okul kodu ve kişisel kodun gerekir.') + '</p>'
+    + '<button class="fin3" type="button" data-cik="kal">' + (v ? 'Çık, notlarım kalsın' : 'Çık') + '</button>' + (v ? '<button class="fin3" type="button" data-cik="yedek">Önce yedeğini al</button><button class="fin2" type="button" data-cik="sil">Notlarımı sil ve çık</button>' : '') + '<button class="fin3 sade" type="button" data-cik="dur">Vazgeç</button></div>';
+}
+function cikisYap(k, b) {
+  if (k === 'dur') { CIKIS = false; ayarAc(); return; }
+  if (k === 'yedek') { CIKIS = false; AYOP = { ver: true }; ayarAc(); setTimeout(function () { var e = $('vpay'); if (e) e.scrollIntoView({ block: 'center' }); }, 80); return; }
+  if (k === 'sil') {
+    if (b.getAttribute('data-onay') !== '1') { b.setAttribute('data-onay', '1'); b.textContent = 'Emin misin? Tekrar dokun'; return; }
+    SAHIPLI.forEach(function (a) { sil(K[a]); }); notlariOku();
+  }
+  CIKIS = false; AYOP = { gor: true }; sil(K.okul); sil(K.kod); sil(K.onb); kapat(); TAB = 0; PS = 0; PR = 0; kilitGoster('okul');
+}
   function ritimDers(y) { var r = ortak(y, 'ritim'); return r ? dersListe(r.ders) : []; }
   function haftaGunleri(d) { var m = pazartesi(d), out = []; for (var i = 0; i < 5; i++) out.push(gunEkle(m, i)); return out; }
   function hucreAdi(y, k) {
@@ -1582,7 +1603,7 @@
     if (kds.indexOf(OK.kd) < 0) OK.kd = kds[0];
     var g = okGunSec(C), n = okSaatler(C).length || okSaatSay(d), dold = {}, bugun = (z.gi === g);
     if (bugun) topluDoldurma(C.y, C.gb.ds).forEach(function (x) { dold[x.saat + '|' + okAnh(x.sinif)] = x; });
-    var h = '<div class="okw">' + okSekme('k', kds.map(function (k) { return [k, k ? k + '. sınıf' : 'Diğer']; }), OK.kd) + okGunSeg(C, g, z) + okAraKutu('Şube ya da öğretmen ara') + '<div class="okt"><table class="okta"><thead>' + okThead(C, okSaatSay(d) || n, z, g, 'Şube') + '</thead><tbody>';
+    var h = '<div class="okw">' + okSekme('k', kds.map(function (k) { return [k, k ? k + '. sınıf' : 'Diğer']; }), OK.kd) + okGunSeg(C, g, z) + okAraKutu('Şube ya da öğretmen ara') + '<div class="oktw"><div class="okt"><table class="okta"><thead>' + okThead(C, okSaatSay(d) || n, z, g, 'Şube') + '</thead><tbody>';
     var say = okSaatSay(d);
     d.siniflar.forEach(function (sn, ix) {
       if (!sn || (parseInt(sn.ad, 10) || 0) !== OK.kd) return;
@@ -1595,12 +1616,12 @@
       }
       h += '<tr data-q="' + esc(okAra(qs)) + '">' + rs + '</tr>';
     });
-    return h + '</tbody></table></div>' + '<p class="oknot">' + (bugun && z.hi >= 0 ? 'Altın renkli sütun şu an süren derstir. ' : '') + 'Yeşil hücre: ders doldurma. Şube adına dokununca haftalık programı açılır. Hücreye dokununca ayrıntısı açılır.</p>' + (bugun && z.hi >= 0 ? '<button type="button" class="okgit" data-ogit="1">Şimdiye git</button>' : '') + '</div>';
+    return h + '</tbody></table></div></div>' + '<p class="oknot">' + (bugun && z.hi >= 0 ? 'Altın renkli sütun şu an süren derstir. ' : '') + 'Yeşil hücre: ders doldurma. Şube adına dokununca haftalık programı açılır. Hücreye dokununca ayrıntısı açılır.</p>' + (bugun && z.hi >= 0 ? '<button type="button" class="okgit" data-ogit="1">Şimdiye git</button>' : '') + '</div>';
   }
   function okSubeHaf(C, d, z) {
     var sn = d.siniflar[OK.s], say = okSaatSay(d), sa = okSaatler(C);
     var rg = okOgrDizin(d).rs[String(sn.ad)];
-    var h = '<div class="okw">' + okGeri(String(sn.ad), 'Haftalık ders programı' + (rg ? ' · Rehber öğretmen: ' + rg : '')) + '<div class="okt"><table class="okta okh"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var h = '<div class="okw">' + okGeri(String(sn.ad), 'Haftalık ders programı' + (rg ? ' · Rehber öğretmen: ' + rg : '')) + '<div class="okt"><table class="okta okh okfit"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
     for (var i = 0; i < say; i++) {
       h += '<tr><th class="st">' + (i + 1) + '<small>' + (sa[i] ? esc(sa[i][1]) : '') + '</small></th>';
       for (var g = 0; g < 5; g++) {
@@ -1621,7 +1642,8 @@
       var m = X.m[n], top = 0, sag = '';
       m.forEach(function (g) { if (g) g.forEach(function (c) { if (c) top++; }); });
       if (z.gi >= 0 && z.hi >= 0 && m[z.gi] && m[z.gi][z.hi]) sag = '<i class="okn">şimdi ' + esc(m[z.gi][z.hi].sinif) + '</i>';
-      else if (nx >= 0) { var c = m[z.gi] && m[z.gi][nx]; if (c) sag = '<i class="okn nx">→ ' + esc(c.sinif) + '</i>'; else if (okDurum(m, z.gi, nx) === 'okulda') sag = '<i class="okbs">sonraki ders boş</i>'; }
+else if (z.gi >= 0 && z.hi >= 0) sag = '<i class="okbs">' + (okBugunSay(m, z.gi) ? 'şimdi boş' : 'bugün dersi yok') + '</i>';
+else if (nx >= 0) { var c = m[z.gi] && m[z.gi][nx]; if (c) sag = '<i class="okn nx">→ ' + esc(c.sinif) + '</i>'; else if (okDurum(m, z.gi, nx) === 'okulda') sag = '<i class="okbs">sonraki ders boş</i>'; }
       h += '<div class="rw okr" data-q="' + esc(okAra(n)) + '" data-ok="o:' + ix + '"><div class="a"><b>' + esc(n) + '</b><span class="s">' + top + ' ders/hafta' + esc(okRehMetin(X, n)) + '</span></div><span class="z">' + sag + '</span></div>';
     });
     return h + '</div>' + B.alt + B.ust + '</div>';
@@ -1629,7 +1651,7 @@
   function okOgrHaf(C, d, z) {
     var X = okOgrDizin(d), n = X.adlar[OK.o], m = X.m[n] || [], say = okSaatSay(d), sa = okSaatler(C), top = 0;
     m.forEach(function (g) { if (g) g.forEach(function (c) { if (c) top++; }); });
-    var h = '<div class="okw">' + okGeri(n, top + ' ders/hafta' + okRehMetin(X, n)) + '<div class="okt"><table class="okta okh"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var h = '<div class="okw">' + okGeri(n, top + ' ders/hafta' + okRehMetin(X, n)) + '<div class="okt"><table class="okta okh okfit"><thead><tr><th class="st">Saat</th>' + OKGUN.map(function (a, i) { return '<th class="' + (z.gi === i ? 'tod' : '') + '">' + a + '</th>'; }).join('') + '</tr></thead><tbody>';
     for (var i = 0; i < say; i++) {
       h += '<tr><th class="st">' + (i + 1) + '<small>' + (sa[i] ? esc(sa[i][1]) : '') + '</small></th>';
       for (var g = 0; g < 5; g++) {
@@ -1675,6 +1697,7 @@
     var q = okAra(i.value), l = document.querySelectorAll('#okl [data-q]'), n = 0, g = 0;
     for (var k = 0; k < l.length; k++) { var ok = !q || (l[k].getAttribute('data-q') || '').indexOf(q) >= 0; l[k].style.display = ok ? '' : 'none'; if (ok) g++; n++; }
     var b = $('okbos'); if (b) b.hidden = !(q && n && !g);
+[].forEach.call(document.querySelectorAll('#okl .obk'), function (e) { e.hidden = !!q; }); // ararken boş öğretmen kartları gizlenir
   }
   // Öğretmenin o gün okulda olup olmadığı yalnız ders programından çıkarılır: dersi yok → okulda değil;
   // dersi var ve bu saat iki dersinin arasında → okulda; baştan önce/sondan sonra → bilinemez.
@@ -1721,7 +1744,14 @@
     bos.alt = h + '<p class="obnot">Yalnız ders programına göre hesaplanır. Gelmeyen öğretmen bilgisi uygulamaya gönderilmediği için izinli ya da raporlu biri de burada görünebilir.</p></div></div>';
     return bos;
   }
-  function okSimdiyeGit() {
+  // Yana kayan tablo: ilk açılışta şimdiki ders görünür; sağda/solda devamı varsa kenarda gölge ve ok durur
+function okKenar() {
+  var w = document.querySelector('#okl .oktw .okt'); if (!w) { OK.kk = ''; return; }
+  var k = [OK.kd, OK.g, OK.s].join('|'); if (OK.kk !== k) { OK.kk = k; okSimdiyeGit(); }
+  function bak() { var p = w.parentNode; p.classList.toggle('sag', w.scrollLeft + w.clientWidth < w.scrollWidth - 24); p.classList.toggle('sol', w.scrollLeft > 24); }
+  w.addEventListener('scroll', bak, { passive: true }); bak();
+}
+function okSimdiyeGit() {
     var w = document.querySelector('#okl .okt'), th = document.querySelector('#okl thead th.now'); if (!w || !th) return;
     w.scrollLeft += (th.getBoundingClientRect().left - w.getBoundingClientRect().left) - (w.clientWidth - th.offsetWidth) / 2;
   }
@@ -2112,32 +2142,6 @@
     document.addEventListener('click', function (e) { if (LP.sup && Date.now() - LP.sup < 600) { LP.sup = 0; e.stopPropagation(); e.preventDefault(); } }, true);
   })();
 
-  // ---- Menü ipucu: ilk açılışta bir kez
-  function ipucuKonum() {
-    var e = $('oipu'), ob = $('ob'), ph = $('ph'); if (!e || !ob || !ph) return;
-    var r = ob.getBoundingClientRect(), pr = ph.getBoundingClientRect(), sc = $('scr');
-    e.style.display = (sc && sc.scrollTop > 40) ? 'none' : '';
-    e.style.top = Math.round(r.bottom - pr.top + 10) + 'px';
-    e.style.left = Math.max(10, Math.round(r.left - pr.left)) + 'px';
-  }
-  function ipucuKapat() { yaz(K.ipucu, '1'); var e = $('oipu'); if (e && e.parentNode) e.parentNode.removeChild(e); }
-  var ipucuBekle = false;
-  function ipucuKontrol() {
-    var e = $('oipu');
-    if (oku(K.ipucu)) { if (e && e.parentNode) e.parentNode.removeChild(e); return; }
-    if (e) { ipucuKonum(); return; }
-    if (ipucuBekle || kilit) return;
-    ipucuBekle = true;
-    setTimeout(function () {
-      ipucuBekle = false;
-      if (oku(K.ipucu) || kilit || $('oipu') || !$('ob') || !$('ph')) return;
-      var b = document.createElement('div'); b.id = 'oipu'; b.className = 'oipu'; b.setAttribute('role', 'status');
-      b.innerHTML = '<b>Menü ve profil burada</b>Ad kartına dokun: ders programları, ayarlar ve hesap menüsü açılır.<button type="button" id="ipuok">Anladım</button>';
-      $('ph').appendChild(b); ipucuKonum();
-    }, 1400);
-  }
-  $('scr').addEventListener('scroll', ipucuKonum, { passive: true });
-
   function t4HTML(C) { return PR === 0 ? gorevSayfa(C) : (PR === 2 || PR === 3) ? pgTog(C.y) + okulSayfa(C) : PR === 4 ? pgTog(C.y) + soSayfa(C) : ayarHTML(); }
   function programHTML(C) {
     var y = C.y, p = programVar(y);
@@ -2145,8 +2149,9 @@
     var toplam = 0, siniflar = {};
     for (var wd = 1; wd <= 5; wd++) { var g = p.matris[String(wd)] || {}; Object.keys(g).forEach(function (no) { var h = hucre(g[no]); if (h) { toplam++; siniflar[h.sinif] = 1; } }); }
     return '<div class="stamp"><i></i>' + (pgOn() && gelBas(y) ? 'Yeni program, ' + gunAy(gelBas(y)) + ' tarihinden itibaren' : 'Güncel program') + (!(pgOn() && gelBas(y)) && p.yururluk && /^\d{4}-\d{2}-\d{2}$/.test(p.yururluk) ? ', ' + gunAy(p.yururluk) + ' tarihli' : '') + '</div>' + ttHTML(C)
-      + derslerimHTML(C) + '<div class="lgd"><span><i style="background:var(--ink)"></i>Şu an</span><span><i style="border:1px solid var(--teal)"></i>Ders doldurma</span></div>'
-      + '<div class="stat"><div><b>' + toplam + '</b><span>haftalık ders</span></div><div><b>' + Object.keys(siniflar).length + '</b><span>farklı sınıf</span></div></div>' + (toplam ? '<div class="okpay">' + payBtn('prog', 'Programı resim olarak paylaş') + '</div><div class="okpay" style="margin-top:8px">' + pdfBtn('prog', 'Programı PDF olarak al') + '</div>' : '');
++ '<div class="lgd"><span><i style="background:var(--ink)"></i>Şu an</span><span><i style="border:1px solid var(--teal)"></i>Ders doldurma</span></div>'
++ (toplam && !oku(K.ipucu2) ? '<div class="ipk" role="note"><span><b>Kısayol:</b> Derse dokununca ayrıntısı açılır. Basılı tutunca not ekleyebilir, kazanımı işaretleyebilirsin.</span><button type="button" id="ipuok">Anladım</button></div>' : '')
++ derslerimHTML(C) + '<div class="stat"><div><b>' + toplam + '</b><span>haftalık ders</span></div><div><b>' + Object.keys(siniflar).length + '</b><span>farklı sınıf</span></div></div>' + (toplam ? '<div class="okpay">' + payBtn('prog', 'Programı resim olarak paylaş') + '</div><div class="okpay" style="margin-top:8px">' + pdfBtn('prog', 'Programı PDF olarak al') + '</div>' : '');
   }
   function nobetSekmesi(C) {
     var n = nobetim(C.y);
@@ -2154,7 +2159,6 @@
     var l = n.liste.slice().sort(function (a, b) { return a.gun - b.gun; });
     var h = '';
     if (l.length) {
-      h += '<div class="stat"><div><b>' + l.length + '</b><span>haftalık nöbet</span></div><div><b>' + esc(l.map(function (x) { return GKISA[(+x.gun) % 7]; }).join(', ')) + '</b><span>nöbet günlerin</span></div></div>';
       h += '<div class="sec">' + secH('Haftalık nöbetin') + '<div class="rows">' + l.map(function (x) { return '<div class="rw" data-dt="gun:' + sonrakiGun(+x.gun) + '"><div class="a"><b>' + GUN[(+x.gun) % 7] + '</b><span class="s">' + esc(x.yer) + '</span></div>' + ((+x.gun) === C.gb.wd ? '<span class="z">Bugün</span>' : '') + '</div>'; }).join('') + '</div></div>';
     }
     if (n.gelecek) {
@@ -2173,34 +2177,11 @@
       return '<div class="rw" data-n="' + esc(n.id) + '"><div class="a"><b>' + esc(n.t) + '</b><span class="s">' + esc(hucreAdi(C.y, n.k)) + (n.w ? ', her hafta' : '') + '</span></div><span class="z">' + (n.d ? esc(gunAyK(n.d)) + (n.tm ? ', ' + esc(n.tm) : '') : '') + '</span></div>';
     }).join('') + '</div></div>' : '<div class="empty ei-not"><b>Henüz notun yok</b>Ders programında bir derse dokunarak ya da aşağıdaki düğmeyle not ekleyebilirsin.</div>')
       + '<button class="addn" id="addn" type="button">Yeni not ekle</button>'
-      + (l.length ? '<button class="lk" id="nall" type="button" style="display:block;margin-top:14px">Tüm notlarımı telefondaki notlara gönder</button>' : '')
-      + '<button class="lk" id="bk" type="button" style="display:block;margin-top:10px">Notlarımı ve işaretlerimi yedekle</button><div class="nerr" id="bkm"></div>'
-      + '<div class="note warn"><b>Yedek almayı unutma</b>Notların ve “işlendi” işaretlerin bu telefonun hafızasında durur. Telefonu değiştirirsen, tarayıcı verilerini silersen ya da uygulamayı kaldırırsan kaybolur. Ara sıra yedek almanı öneririz.<button class="lk" id="vgit" type="button" style="display:block;margin:8px 0 0">Yedekten geri yükle ve ayrıntılar</button></div>';
-  }
+      + yedekSatir();
+}
   function t1HTML(C) {
     if (yayinKapali(C) && !(PS === 3 && C.y)) return '<div class="empty"><b>Bilgiler şu an gösterilemiyor</b>Bugün sekmesinden durumu görebilirsin.</div>';
-    if (PS === 0 && dersiz(C.y)) return yeniProgNotu(C) + programBekNotu(C) + gorevSatir(C) + bugunHatirlat(C) + (C.gb.tip === 'ders' ? sAkis(C, 0, 'Okulun bugünü') : '<div class="empty ei-gunes"><b>' + (C.gb.tip === 'hs' ? 'Hafta sonu' : 'Bugün okul tatil') + '</b>İyi dinlenmeler.</div>');
-    if (PS === 0) {
-      var h = '', bg = C.gb.ds, ben = C.COV;
-      var ilk = null; Object.keys(ben).forEach(function (no) { if (!ilk) ilk = ben[no]; });
-      if (C.gb.tip === 'ders' && ilk) {
-        var cvn = Object.keys(ben).map(Number).sort(function (a, b) { return a - b; });
-        h += '<div class="sec" data-k="cov"><h2>Ders doldurma<span>bugün ' + cvn.length + ' ders</span></h2><div class="cvbox">' + cvn.map(function (no) {
-          var r = C.gb.ders[no - 1], cy = cvYerine(C.y, bg, no, ben[no]);
-          return '<div class="l" data-dt="dn:' + bg + ':' + no + '"><b class="d">' + no + '. ders</b><span class="cvt">' + (r ? esc(r[1]) + '–' + esc(r[2]) : '') + '<br><strong>' + esc(ben[no].sinif || '') + '</strong></span><em>' + esc(cy ? cy + ' yerine' : 'Gelmeyen öğretmen yerine') + '</em></div>';
-        }).join('') + '</div></div>';
-      }
-      h += bugunHatirlat(C);
-      var khtml = '';
-      var gsat = gorevSatir(C);
-      if (C.gb.tip === 'ders') { if (C.T >= C.Z0) h += '<div class="gbit"><b>Bugünkü derslerin bitti</b>Aşağıda bugünkü programını görebilirsin.</div>'; h += sAkis(C, 1); }
-      else if (C.gb.tip === 'hs' || C.gb.tip === 'tatil') {
-        var nx = sonrakiOkul(C), c1 = nx ? hucreAl(C.y, nx.gb.wd, 1, nx.gb.ds) : null;
-        h += '<div class="empty ei-gunes"><b>' + (C.gb.tip === 'hs' ? 'Hafta sonu' : 'Bugün okul tatil') + '</b>' + (nx ? esc(nx.etiket) + ' dersler ' + esc(nx.ilk) + saatEk(nx.ilk) + ' başlıyor' + (c1 ? '; ilk dersin ' + esc(c1.sinif) + ' sınıfında.' : '.') : '') + '</div>';
-      } else h += '<div class="empty ei-saat"><b>Ders saatleri henüz yayımlanmadı</b>Okul yönetimi paylaştığında burada görünür.</div>';
-      return yeniProgNotu(C) + programBekNotu(C) + gsat + h + khtml;
-    }
-    if (PS === 1) return pgTog(C.y) + programHTML(C);
+    if (PS === 1) return pgTog(C.y) + gorevSatir(C) + programHTML(C);
     if (PS === 2) return nobetSekmesi(C);
     return notlarSekmesi(C);
   }
@@ -2237,16 +2218,17 @@
   }
 
   // ---- Pano sekmesi
-  var EXT = '<svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+function devam(m) { return String(m || '').length > 110 ? '<em class="dvm">Devamı</em>' : ''; }
+var EXT = '<svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>';
   function t3HTML(C) {
     if (yayinKapali(C)) return '<div class="empty"><b>Bilgiler şu an gösterilemiyor</b>Bugün sekmesinden durumu görebilirsin.</div>';
     var hab = haberListe(C.y).filter(function (h) { return CAT === 'Tümü' || (h.kat || 'Bilgi') === CAT; }), bag = baglantiListe(C.y), h = '';
     var du = duyuruListe(C.y), bl = belirliListe(C.y);
-    if (du.length && CAT === 'Tümü') h += '<div class="sec">' + secH('Okuldan duyurular', du.length + ' duyuru') + '<div class="rows">' + du.map(function (d, i) { var z = d.tarih ? gunAyK(d.tarih) + (saatOk(d.saat) ? ', ' + d.saat : '') : ''; return '<div class="rw" data-dt="du:' + i + '"><div class="a"><b>' + esc(d.baslik) + (yeniMi(duyuruAnahtar(d)) ? '<i class="dot"></i>' : '') + '</b>' + (d.metin ? '<span class="s">' + esc(metinVeLink(String(d.metin)).metin.replace(/\s+/g, ' ').slice(0, 90)) + '</span>' : '') + '</div>' + (z ? '<span class="z">' + esc(z) + '</span>' : '') + '</div>'; }).join('') + '</div></div>';
+    if (du.length && CAT === 'Tümü') h += '<div class="sec">' + secH('Okuldan duyurular', du.length + ' duyuru') + '<div class="rows">' + du.map(function (d, i) { var z = d.tarih ? gunAyK(d.tarih) + (saatOk(d.saat) ? ', ' + d.saat : '') : ''; return '<div class="rw" data-dt="du:' + i + '"><div class="a"><b>' + esc(d.baslik) + (yeniMi(duyuruAnahtar(d)) ? '<i class="dot"></i>' : '') + '</b>' + (d.metin ? '<span class="s">' + esc(metinVeLink(String(d.metin)).metin.replace(/\s+/g, ' ')) + '</span>' + devam(d.metin) : '') + '</div>' + (z ? '<span class="z">' + esc(z) + '</span>' : '') + '</div>'; }).join('') + '</div></div>';
     if (bl.length && CAT === 'Tümü') h += '<div class="sec">' + secH('Belirli gün ve haftalar') + '<div class="rows">' + bl.map(function (x) { return dtSatir('gun:' + x.bas, '', String(x.ad), aralik(x.bas, x.bit || x.bas), ''); }).join('') + '</div></div>';
     if (hab.length) h += '<div class="sec">' + secH('Haberler') + '<div class="rows">' + hab.map(function (n) {
-      var g = n.url ? guvenliLink(n.url) : null, o = g ? '<a class="nw" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' : '<div class="nw" style="display:block" data-dt="hb:' + haberListe(C.y).indexOf(n) + '">';
-      return o + '<p class="' + ((n.kat || '') === 'Eğitim' ? 'e' : '') + '">' + esc(n.kat || 'Bilgi') + '</p><div>' + esc(n.baslik) + (yeniMi(haberAnahtar(n)) ? '<i class="dot"></i>' : '') + '</div>' + (n.metin ? '<span class="s">' + esc(n.metin) + '</span>' : '') + '<footer><span>' + (n.bitis ? 'Son gün ' + esc(gunAyK(n.bitis)) : '') + '</span>' + (g ? '<em>' + esc(g.alan) + '</em>' + EXT : '') + '</footer>' + (g ? '</a>' : '</div>');
+      var g = n.url && !devam(n.metin) ? guvenliLink(n.url) : null, o = g ? '<a class="nw" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer">' : '<div class="nw" style="display:block" data-dt="hb:' + haberListe(C.y).indexOf(n) + '">';
+      return o + '<p class="' + ((n.kat || '') === 'Eğitim' ? 'e' : '') + '">' + esc(n.kat || 'Bilgi') + '</p><div>' + esc(n.baslik) + (yeniMi(haberAnahtar(n)) ? '<i class="dot"></i>' : '') + '</div>' + (n.metin ? '<span class="s">' + esc(n.metin) + '</span>' + devam(n.metin) : '') + '<footer><span>' + (n.bitis ? 'Son gün ' + esc(gunAyK(n.bitis)) : '') + '</span>' + (g ? '<em>' + esc(g.alan) + '</em>' + EXT : '') + '</footer>' + (g ? '</a>' : '</div>');
     }).join('') + '</div></div>';
     if (bag.length) h += '<div class="sec">' + secH('Sık kullanılan bağlantılar') + '<div class="lg2">' + bag.map(function (b) { return '<a href="' + esc(b.g.href) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(b.ad) + '</b><span>' + esc(b.g.alan) + '</span></a>'; }).join('') + '</div></div>';
     return h || '<div class="empty ei-pano"><b>Pano boş</b>Okul yönetimi duyuru, haber ya da bağlantı eklediğinde burada görünür.</div>';
@@ -2258,22 +2240,17 @@
     var y = C.y;
     if (TAB === 0) return logoBar(C, 'Öğretmen ekranı') + (yayinKapali(C) ? '' : hero(C, 0)) + (yayinKapali(C) ? selamHTML(C) : '');
     if (TAB === 1) {
-      if (dersiz(y) && PS === 1) PS = 0; if (dersiz(y) && nobetsiz(y) && PS === 2) PS = 0;
-      var ad = (y && y.kisi && y.kisi.ad) || '', kim = kisisel(y, 'kimlik'), p = programVar(y), sayi = 0;
-      if (p) for (var wd = 1; wd <= 5; wd++) sayi += Object.keys(p.matris[String(wd)] || {}).filter(function (no) { return hucre(p.matris[String(wd)][no]); }).length;
-      var alt = [(kim && kim.brans) || '', p && sayi ? sayi + ' ders' : ''].filter(Boolean).join(', ');
-      var simdiTxt = (PS === 0 && !yayinKapali(C)) ? hero(C, 1) : '';
-      return logoBar(C, 'Programım') + '<div class="who"><div class="av">' + esc(ilkHarfler(ad)) + '</div><div><b class="d" style="font-size:19px">' + esc(ad) + '</b><span>' + esc(alt) + '</span></div><span style="font-size:12px;color:rgba(255,255,255,.6)">Bu cihaza bağlı</span></div><div class="ptabs" id="pt">' + ['Bugün', 'Program', 'Nöbet', 'Notlarım'].map(function (x, i) { return [x, i]; }).filter(function (t) { return !(dersiz(y) && (t[1] === 1 || (t[1] === 2 && nobetsiz(y)))); }).map(function (t) { return '<button type="button" data-p="' + t[1] + '"' + (PS === t[1] ? ' class="on"' : '') + '>' + t[0] + '</button>'; }).join('') + '</div>' + simdiTxt;
+      psDuz(y);
+return logoBar(C, 'Programım') + '<div class="tz d">Programım</div><div class="ptabs" id="pt">' + [['Program', 1], ['Nöbet', 2], ['Notlarım', 3]].filter(function (t) { return !(dersiz(y) && (t[1] === 1 || (t[1] === 2 && nobetsiz(y)))); }).map(function (t) { return '<button type="button" data-p="' + t[1] + '"' + (PS === t[1] ? ' class="on"' : '') + '>' + t[0] + '</button>'; }).join('') + '</div>';
     }
     if (TAB === 4) {
-      var ad4 = (y && y.kisi && y.kisi.ad) || '', kim4 = kisisel(y, 'kimlik'), gv4 = kurulListe(y, C.gb.ds).length > 0 && !yayinKapali(C);
+      var gv4 = kurulListe(y, C.gb.ds).length > 0 && !yayinKapali(C);
       var okO = !!okulVeri(y);
       if ((PR === 2 || PR === 3) && !okO) PR = gv4 ? 0 : 1;
       if (PR === 4 && !subeVeri(y)) PR = gv4 ? 0 : 1;
       if (!gv4 && PR === 0) PR = 1;
       if (PR >= 2) return logoBar(C, 'Öğretmen ekranı') + '<div class="tz d">' + (PR === 2 ? 'Şube programları' : PR === 3 ? 'Öğretmenler' : 'Şube öğretmenleri') + '</div>';
-      return logoBar(C, 'Profil') + '<div class="who"><div class="av">' + esc(ilkHarfler(ad4)) + '</div><div><b class="d" style="font-size:19px">' + esc(ad4) + '</b><span>' + esc((kim4 && kim4.brans) || '') + '</span></div></div>'
-        + '<div class="ptabs" id="pf">' + [['Görevlerim', 0], ['Ayarlar', 1]].filter(function (x) { return x[1] === 1 || gv4; }).map(function (x) { return '<button type="button" data-p="' + x[1] + '"' + (PR === x[1] ? ' class="on"' : '') + '>' + x[0] + '</button>'; }).join('') + '</div>';
+      return logoBar(C, 'Öğretmen ekranı') + '<div class="tz d">' + (PR === 0 ? 'Görevlerim' : 'Ayarlar') + '</div>';
     }
     if (TAB === 3) {
       var cats = ['Tümü']; haberListe(y).forEach(function (h) { var k = h.kat || 'Bilgi'; if (cats.indexOf(k) < 0) cats.push(k); });
@@ -2492,8 +2469,9 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     nvw.style.display = gor ? '' : 'none';
     nvp.style.display = (gor && (haberListe(C.y).length || baglantiListe(C.y).length || duyuruListe(C.y).length || belirliListe(C.y).length)) ? '' : 'none';
     if ((TAB === 2 && nvw.style.display === 'none') || (TAB === 3 && nvp.style.display === 'none')) TAB = 0;
-    aygGecis(); geriKur();
-    [].forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-t') === TAB); });
+    if (TAB === 1) psDuz(C.y);
+aygGecis(); geriKur();
+[].forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-t') === TAB); });
     var top = $('top'), hh = topHTML(C); top.innerHTML = hh; top.dataset.h = hh; top.dataset.kk = hh.replace(/\d+/g, '#');
     ['t0', 't1', 't2', 't3', 't4'].forEach(function (id, i) { $(id).hidden = i !== TAB; });
     if (TAB === 0) { $('t0').innerHTML = t0HTML(C); uygulaGizle(); }
@@ -2502,8 +2480,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     else if (TAB === 4) $('t4').innerHTML = t4HTML(C);
     else $('t3').innerHTML = t3HTML(C);
     bolgeRenk();
-    if (TAB === 4) okFiltre();
-    ipucuKontrol();
+    if (TAB === 4) { okFiltre(); okKenar(); } else OK.kk = '';
     $('scr').dataset.tab = TAB;
     yaz(K.son, JSON.stringify([TAB, PS]));
     tick(true);
@@ -2598,7 +2575,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if (C.gb.ds !== CTX.gb.ds && !zorla) { render(); return; }
     CTX = C;
     okulTick(C);
-    if (TAB === 0 || (TAB === 1 && PS === 0)) {
+    if (TAB === 0) {
       var tp = $('top'), hh = topHTML(C), k1 = hh.replace(/-?\d+\.\d+s/g, ''), k0 = (tp.dataset.h || '').replace(/-?\d+\.\d+s/g, '');
       // Geçiş animasyonu sınıfları (fx/fxs/fxr) yalnız ilk çizimde bulunur; sonraki turda yok diye ekran yeniden çizilip animasyon yarıda kesilmesin.
       var fxSil = function (x) { return x.replace(/(class="sl(?: one)?)(?: fx(?: fx[sr])?)?"/g, '$1"'); };
@@ -2636,7 +2613,8 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
       rows.forEach(function (r) {
         var s0 = +r.dataset.s, e0 = +r.dataset.e, now = C.T >= s0 && C.T < e0, kk = r.querySelector('.k');
         r.classList.toggle('past', C.T >= e0); r.classList.toggle('now', now);
-        if (kk) yT(kk, now ? 'kalan ' + sureTxt(e0 - C.T) : '');
+if (now && r.nodeName === 'DETAILS' && !r.dataset.ac) { r.dataset.ac = '1'; r.open = true; } // ders başlayınca kendiliğinden açılır, sonra elle kapatılabilir
+if (kk) yT(kk, now ? 'kalan ' + sureTxt(e0 - C.T) : '');
         if (now && yy == null) yy = r.offsetTop + (C.T - s0) / (e0 - s0) * r.offsetHeight;
         if (C.T >= e0) prev = r; else if (C.T < s0 && !next) next = r;
       });
@@ -2728,14 +2706,13 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if (t.closest('#ob')) { cekAc(); return; }
     if (t.closest('#cov')) { cekKapat(); return; }
     if ((b = t.closest('[data-cg]'))) { var cg = b.getAttribute('data-cg').split(','); cekKapat(); TAB = +cg[0]; PS = TAB === 1 ? +cg[1] : 0; PR = TAB === 4 ? +cg[1] : 0; OK.s = -1; OK.o = -1; OK.q = ''; OK.bh = 0; SO.s = -1; if (cg[2] === 'hesap') AYOP.hes = true; WK = 0; $('scr').scrollTop = 0; render(); return; }
-    if ((b = t.closest('#pf button'))) { PR = +b.dataset.p; SO.s = -1; OK.s = -1; OK.o = -1; OK.q = ''; OK.bh = 0; render(); return; }
     if ((b = t.closest('[data-oc]'))) { okHucreAc(b.getAttribute('data-oc')); return; }
     if ((b = t.closest('[data-go^="s:"],[data-go^="o:"]'))) { okGit(b.getAttribute('data-go')); return; }
     if (t.closest('[data-ogit]')) { okSimdiyeGit(); return; }
     if ((b = t.closest('[data-pay]'))) { payHazirla(b.getAttribute('data-pay')); return; }
     if (t.closest('#paygo')) { payGonder(); return; }
     if (t.closest('#paysave')) { payKaydet(); return; }
-    if (t.closest('#ipuok')) { ipucuKapat(); return; }
+    if (t.closest('#ipuok')) { yaz(K.ipucu2, '1'); var ik2 = t.closest('.ipk'); if (ik2) ik2.parentNode.removeChild(ik2); return; }
     if ((b = t.closest('[data-sbo]'))) { var sv = b.getAttribute('data-sbo'); SO.s = sv === 'b' ? -1 : +sv; $('scr').scrollTop = 0; render(); return; }
     if ((b = t.closest('[data-ok]'))) { okulTikla(b); return; }
     if ((b = t.closest('[data-gck]'))) { var gk = b.getAttribute('data-gck'); GAC[gk] = !GAC[gk]; var gp = b.parentElement; gp.classList.toggle('open', !!GAC[gk]); b.setAttribute('aria-expanded', !!GAC[gk]); return; }
@@ -2755,7 +2732,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if ((b = t.closest('#t1 [data-c]'))) { dtHucre(b.dataset.c); return; }
     if ((b = t.closest('#t1 [data-n]'))) { notAc(null, b.dataset.n); return; }
     if (t.closest('#addn')) { notAc(null, null, 1); return; }
-    if (t.closest('#bk')) { yedekPaylas('bkm'); return; }
+    if (t.closest('#bk')) { yedekDosya('bkm'); return; }
     if (t.closest('#nall')) { tumNotlariGonder(); return; }
     if (t.closest('#vgit')) { AYOP.ver = true; ayarAc(); return; }
     if (t.closest('#shd')) { kapat(); return; }
@@ -3101,12 +3078,12 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     var par = metinVeLink(String(d.metin || '')), z = d.tarih ? (d.tarih === C.gb.ds ? 'Bugün' : GUN[tarihCoz(d.tarih).getDay()] + ', ' + gunAy(d.tarih)) : ''; if (saatOk(d.saat)) z += (z ? ', ' : '') + d.saat;
     var ad = { etkinlik: 'Etkinlik', hatirlatma: 'Hatırlatma' }[d.tur] || 'Okuldan';
     gorulduYaz([duyuruAnahtar(d)]);
-    dtGoster(ad, '<div class="dbig d" style="font-size:26px;line-height:1.15">' + esc(d.baslik) + '</div>' + (z ? '<div class="dsub">' + esc(z) + '</div>' : '') + (par.metin ? '<p class="dmt">' + esc(par.metin) + '</p>' : '') + par.linkler.map(linkHTML).join(''));
+    dtGoster(ad, '<div class="dbig d" style="font-size:24px;line-height:1.15">' + esc(d.baslik) + '</div>' + (z ? '<div class="dsub">' + esc(z) + '</div>' : '') + (par.metin ? '<p class="dmt">' + esc(par.metin) + '</p>' : '') + par.linkler.map(linkHTML).join(''));
   }
   function dtHaber(i) {
     var C = CTX || baglam(), n = haberListe(C.y)[i]; if (!n) return;
     var g = n.url ? guvenliLink(n.url) : null; gorulduYaz([haberAnahtar(n)]);
-    dtGoster(n.kat || 'Pano', '<div class="dbig d" style="font-size:26px;line-height:1.15">' + esc(n.baslik) + '</div>' + (n.bitis ? '<div class="dsub">Son gün ' + esc(gunAyK(n.bitis)) + '</div>' : '') + (n.metin ? '<p class="dmt">' + esc(n.metin) + '</p>' : '') + (g ? linkHTML(g) : ''));
+    dtGoster(n.kat || 'Pano', '<div class="dbig d" style="font-size:24px;line-height:1.15">' + esc(n.baslik) + '</div>' + (n.bitis ? '<div class="dsub">Son gün ' + esc(gunAyK(n.bitis)) + '</div>' : '') + (n.metin ? '<p class="dmt">' + esc(n.metin) + '</p>' : '') + (g ? linkHTML(g) : ''));
   }
   function dtBelirli() {
     var C = CTX || baglam(), b = ortak(C.y, 'slayt:belirliGun'), l = (b && Array.isArray(b.satirlar)) ? b.satirlar.filter(function (x) { return x && x.ad && x.bit >= C.gb.ds; }) : [];
@@ -3117,13 +3094,12 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if (v === 'son') { var a = okuJ(K.son, null); if (Array.isArray(a)) { t = +a[0] || 0; p = +a[1] || 0; } }
     else if (v === '1p') { t = 1; p = 1; } else if (v === '1n') { t = 1; p = 2; } else t = +v || 0;
     if (t < 0 || t > 3) t = 0; if (p < 0 || p > 3) p = 0;
-    TAB = t; PS = t === 1 ? p : 0; WK = 0;
-  }
+    TAB = t; PS = t === 1 ? (p || 1) : 0; WK = 0;
+}
 
   // ================= ÇEKMECE (sol üstteki isim) =================
   function cekHTML(C) {
-    var y = C.y, ad = (y && y.kisi && y.kisi.ad) || '', kim = kisisel(y, 'kimlik'), dz = dersiz(y), ns = nobetsiz(y), gv = kurulListe(y, C.gb.ds).length > 0 && !yayinKapali(C);
-    var gor = gorunurMu(C), pano = $('nvp').style.display !== 'none';
+    var y = C.y, ad = (y && y.kisi && y.kisi.ad) || '', kim = kisisel(y, 'kimlik'), ns = nobetsiz(y), gv = kurulListe(y, C.gb.ds).length > 0 && !yayinKapali(C);
     var IK = {
       ana: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', bug: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
       prg: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 4v3M16 4v3M8 13h2M12 13h2M8 17h2"/>', nob: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/>',
@@ -3135,13 +3111,12 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
       sub: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c.6-3.2 3-4.8 6-4.8s5.4 1.6 6 4.8M15.5 15.5c2.6-.3 4.6 1.1 5.5 4"/>'
     };
     function it(ik, et, t, p, ok, ek) { if (ok === false) return ''; var on = (TAB === t && (t === 1 ? PS === p : t === 4 ? PR === p : true)) && !ek; return '<button type="button" data-cg="' + t + ',' + p + (ek ? ',' + ek : '') + '"' + (on ? ' class="on"' : '') + '><svg viewBox="0 0 24 24">' + IK[ik] + '</svg>' + et + '</button>'; }
-    var gun = it('ana', 'Ana ekran', 0, 0) + it('bug', dz ? 'Okulun bugünü' : 'Bugünkü derslerim', 1, 0) + it('prg', 'Programım', 1, 1, !dz) + it('nob', 'Nöbetlerim', 1, 2, !ns) + it('tak', 'Takvim', 2, 0, gor) + it('pan', 'Pano', 3, 0, gor && pano);
     var okOk = !!okulVeri(y);
-    var kis = it('gor', 'Görevlerim', 4, 0, gv) + it('not', 'Notlarım', 1, 3);
+    var kis = it('nob', 'Nöbetlerim', 1, 2, !ns) + it('not', 'Notlarım', 1, 3) + it('gor', 'Görevlerim', 4, 0, gv);
     var tutBtn = '<button type="button" data-tut="1"><svg viewBox="0 0 24 24">' + IK.tut + '</svg>Tutanak</button>';
     var okl = '<div class="cgr">OKUL</div>' + (okOk ? it('prg', 'Şube programları', 4, 2) + it('hes', 'Öğretmenler', 4, 3) : '') + it('sub', 'Şube öğretmenleri', 4, 4, !!subeVeri(y)) + tutBtn;
     return '<div class="cpr"><div class="av">' + esc(ilkHarfler(ad)) + '</div><b>' + esc(ad || 'Öğretmen') + '</b><span>' + esc((kim && kim.brans) || (y && y.okul) || '') + '</span></div>'
-      + '<div class="clst"><div class="cgr">GÜNLÜK</div>' + gun + '<div class="cgr">KİŞİSEL</div>' + kis + okl + '<div class="cbt">' + it('ayr', 'Ayarlar', 4, 1) + it('hes', 'Hesap', 4, 1, true, 'hesap') + '</div></div>';
+      + '<div class="clst"><div class="cgr">KİŞİSEL</div>' + kis + okl + '<div class="cbt">' + it('ayr', 'Ayarlar', 4, 1) + it('hes', 'Hesap', 4, 1, true, 'hesap') + '</div></div>';
   }
   // ---- Tutanak: öğretmenin kendi kodlu bağlantısını ayrı sayfada açar (kod panelden yayımlanır; yoksa açılmaz) ----
   function tutBildir(m, ad, fn) {
@@ -3168,7 +3143,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     try { w = window.open(u, '_blank'); } catch (e) {}
     if (w) { try { w.opener = null; } catch (e2) {} } else { tutBildir('Sayfa açılamadı. Açılır pencere engelini kontrol et.'); }
   }
-  function cekAc() { ipucuKapat(); var C = CTX || baglam(); $('cek').innerHTML = cekHTML(C); $('cek').classList.add('on'); $('cov').classList.add('on'); }
+  function cekAc() { var C = CTX || baglam(); $('cek').innerHTML = cekHTML(C); $('cek').classList.add('on'); $('cov').classList.add('on'); }
   function cekKapat() { $('cek').classList.remove('on'); $('cov').classList.remove('on'); }
   (function () {
     var x0 = 0, y0 = 0, ce = $('cek');
@@ -3177,10 +3152,10 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   })();
 
   // ================= AYARLAR =================
-  var TOG = [['tor', 'Cuma İstiklal Marşı töreni hatırlatması'], ['pano', 'Slaytta yarın ve belirli günler'], ['notes', 'Okulda neler var'], ['yk', 'Yaklaşanlar'], ['board', 'Panoda yeni'], ['nobet', 'Nöbetçiler'], ['dolt', 'Bugün ders doldurma listesi'], ['akis', 'Günüm']];
+  var TOG = [['tor', 'Cuma İstiklal Marşı töreni hatırlatması'], ['pano', 'Üstteki kartlarda yarın ve belirli günler'], ['notes', 'Okulda neler var'], ['yk', 'Yaklaşanlar'], ['board', 'Panoda yeni'], ['nobet', 'Nöbetçiler'], ['dolt', 'Bugün ders doldurma listesi'], ['akis', 'Günüm']];
   function secenek(id, deger, liste) { return '<div class="opts" id="' + id + '">' + liste.map(function (x) { return '<button type="button" data-v="' + esc(x[0]) + '"' + (deger === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
 
-  var GVO = [['b', 'Liste', '<span class="th thb"><i></i><i></i><i class="on"></i><i></i><i></i></span>'], ['v', 'Akış', '<span class="th thv"><i></i><i></i><i class="on"></i><i></i></span>'], ['d', 'Kadran', '<span class="th thd"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" class="g0"/><path d="M20 6a14 14 0 0 1 12.1 7" class="g1"/><path d="M33 16a14 14 0 0 1 0 8" class="g1"/><path d="M31 27a14 14 0 0 1-9 7.5" class="g2"/><path d="M17 34.4a14 14 0 0 1-9-6" class="g1"/><path d="M6.7 23a14 14 0 0 1 0-6" class="g1"/></svg></span>'], ['e', 'Şerit', '<span class="th thn"><svg viewBox="0 0 62 50"><rect class="gq1" x="2" y="8" width="10" height="14" rx="3"/><rect class="gq1" x="14" y="8" width="10" height="14" rx="3"/><rect class="gq2" x="26" y="8" width="12" height="14" rx="3"/><rect class="gq0" x="40" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="51" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="2" y="28" width="58" height="18" rx="4"/></svg></span>'], ['f', 'Hat', '<span class="th thn"><svg viewBox="0 0 62 50"><path class="gl0" d="M6 25h50"/><circle class="gq1" cx="8" cy="25" r="5"/><circle class="gq1" cx="22" cy="25" r="5"/><circle class="gq2" cx="36" cy="25" r="7"/><circle class="gq0" cx="50" cy="25" r="5"/></svg></span>'], ['g', 'Gün takvimi', '<span class="th thn"><svg viewBox="0 0 62 50"><path class="gl0" d="M4 6h54M4 24h54M4 42h54"/><rect class="gq1" x="14" y="8" width="44" height="10" rx="3"/><rect class="gq2" x="14" y="21" width="44" height="12" rx="3"/><rect class="gq0" x="14" y="36" width="44" height="10" rx="3"/></svg></span>'], ['h', 'Odak', '<span class="th thn"><svg viewBox="0 0 62 50"><circle class="gl0" cx="31" cy="20" r="14"/><path class="gl2" d="M31 6a14 14 0 0 1 14 14"/><rect class="gq0" x="3" y="38" width="26" height="10" rx="3"/><rect class="gq0" x="33" y="38" width="26" height="10" rx="3"/></svg></span>']];
+  var GVO = [['b', 'Liste', '<span class="th thb"><i></i><i></i><i class="on"></i><i></i><i></i></span>'], ['v', 'Akış', '<span class="th thv"><i></i><i></i><i class="on"></i><i></i></span>'], ['d', 'Kadran', '<span class="th thd"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" class="g0"/><path d="M20 6a14 14 0 0 1 12.1 7" class="g1"/><path d="M33 16a14 14 0 0 1 0 8" class="g1"/><path d="M31 27a14 14 0 0 1-9 7.5" class="g2"/><path d="M17 34.4a14 14 0 0 1-9-6" class="g1"/><path d="M6.7 23a14 14 0 0 1 0-6" class="g1"/></svg></span>'], ['e', 'Şerit', '<span class="th thn"><svg viewBox="0 0 62 50"><rect class="gq1" x="2" y="8" width="10" height="14" rx="3"/><rect class="gq1" x="14" y="8" width="10" height="14" rx="3"/><rect class="gq2" x="26" y="8" width="12" height="14" rx="3"/><rect class="gq0" x="40" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="51" y="8" width="9" height="14" rx="3"/><rect class="gq0" x="2" y="28" width="58" height="18" rx="4"/></svg></span>'], ['f', 'Hat', '<span class="th thn"><svg viewBox="0 0 62 50"><path class="gl0" d="M6 25h50"/><circle class="gq1" cx="8" cy="25" r="5"/><circle class="gq1" cx="22" cy="25" r="5"/><circle class="gq2" cx="36" cy="25" r="7"/><circle class="gq0" cx="50" cy="25" r="5"/></svg></span>']];
   function gvSecim() {
     var v = gvDeger();
     return '<div class="gvp" id="o_gv">' + GVO.map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (v === x[0] ? ' class="on"' : '') + '>' + x[2] + '<b>' + x[1] + '</b></button>'; }).join('') + '</div>';
@@ -3193,13 +3168,14 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     var tema = '<h4>Gece / gündüz</h4><div class="thseg" id="o_th">' + TEMA_SEG.map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (th === x[0] ? ' class="on"' : '') + '><svg viewBox="0 0 24 24">' + TEMA_IK[x[0]] + '</svg>' + x[1] + '</button>'; }).join('') + '</div>'
       + '<h4>Vurgu rengi</h4><div class="sw2" id="o_ac">' + renkler.map(function (r) { return '<button type="button" aria-label="' + esc(r[0] || 'altın') + '" data-v="' + r[0] + '"' + (ac === r[0] ? ' class="on"' : '') + ' style="background:' + r[1] + '"></button>'; }).join('') + '</div>'
       + '<h4>Yazı boyutu</h4><div class="opts fsz" id="o_fs">' + [['0.92', 'Küçük', 14], ['1', 'Normal', 17], ['1.12', 'Büyük', 21]].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (fs === x[0] ? ' class="on"' : '') + '><span style="font-size:' + x[2] + 'px">Aa</span><small>' + x[1] + '</small></button>'; }).join('') + '</div>'
-      + '<h4>Şube renkleri</h4><div class="tg' + (kdAyar() ? ' on' : '') + '" data-kdtg="1" aria-pressed="' + (kdAyar() ? 'true' : 'false') + '"><span>Şubenin yanında kademe noktası</span><i></i></div><div class="kdlg"><span data-kd="5">5. sınıf</span><span data-kd="6">6. sınıf</span><span data-kd="7">7. sınıf</span><span data-kd="8">8. sınıf</span></div>'
-      + '<h4>Ana ekranda günün dersleri</h4>' + gvSecim() + '<button type="button" class="gvtm" data-gvtm="1">Tamam</button>';
-    var ana = '<h4>Açılış sayfası</h4>' + secenek('o_ap', oku(K.acilis) || '0', [['0', 'Ana ekran'], ['1', 'Programım'], ['1p', 'Program'], ['1n', 'Nöbet'], ['2', 'Takvim'], ['3', 'Pano'], ['son', 'Son baktığım']])
-      + '<h4>Ana ekranda göster</h4>' + TOG.map(function (x) { return '<div class="tg' + (GIZLE[x[0]] ? '' : ' on') + '" data-k="' + x[0] + '"><span>' + x[1] + '</span><i></i></div>'; }).join('');
+      ;
+var gel = '<h4>Şube renkleri</h4><div class="tg' + (kdAyar() ? ' on' : '') + '" data-kdtg="1" aria-pressed="' + (kdAyar() ? 'true' : 'false') + '"><span>Şubenin yanında kademe noktası</span><i></i></div><div class="kdlg"><span data-kd="5">5. sınıf</span><span data-kd="6">6. sınıf</span><span data-kd="7">7. sınıf</span><span data-kd="8">8. sınıf</span></div>';
+tema += '<h4>Günün dersleri nasıl görünsün?</h4>' + gvSecim() + '<button type="button" class="gvtm" data-gvtm="1">Tamam</button>';
+    tema += '<h4>Uygulama hangi sayfayla açılsın?</h4>' + secenek('o_ap', (oku(K.acilis) || '0').replace('1p', '1'), [['0', 'Bugün'], ['1', 'Programım'], ['1n', 'Nöbet'], ['2', 'Takvim'], ['3', 'Pano'], ['son', 'Son baktığım']]);
+gel += '<h4>Bugün sayfasında göster</h4>' + TOG.map(function (x) { return '<div class="tg' + (GIZLE[x[0]] ? '' : ' on') + '" data-k="' + x[0] + '"><span>' + x[1] + '</span><i></i></div>'; }).join('');
     var hesap = '<div class="kv"><span>Öğretmen</span><b>' + esc((y && y.kisi && y.kisi.ad) || '—') + '</b></div><div class="kv"><span>Okul</span><b>' + esc((y && y.okul) || '—') + '</b></div><div class="kv"><span>Son güncelleme</span><b>' + (o ? esc(saatStr(o.t)) : '—') + '</b></div><div class="kv"><span>Sürüm</span><b>' + esc(A.SURUM) + '</b></div>'
-      + '<button class="fin2" id="forget" type="button">Bu cihazdan çık</button>';
-    return '<div class="ayw">' + ayAc('gor', 'Görünüm', tema) + ayAc('ana', 'Ana ekran', ana) + ayAc('hes', 'Hesap', hesap) + ayAc('ver', 'Verilerim', verilerimHTML()) + ayAc('tan', 'Tanılama', tanilama()) + ayAc('hak', 'Hakkında', hakkindaHTML()) + '</div>';
+      + (CIKIS ? cikisHTML() : '<button class="fin2" id="forget" type="button">Bu cihazdan çık</button>');
+    return '<div class="ayw">' + ayAc('gor', 'Görünüm', tema) + ayAc('ver', 'Verilerim', verilerimHTML()) + ayAc('hes', 'Hesap', hesap) + ayAc('tan', 'Sorun bildir', tanilama()) + ayAc('gel', 'Gelişmiş', gel) + ayAc('hak', 'Hakkında', hakkindaHTML()) + '</div>';
   }
   function ayarAc() {
     if (TAB === 4 && PR === 1) { render(); return; }
@@ -3218,7 +3194,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     var sw = ('serviceWorker' in navigator) ? (navigator.serviceWorker.controller ? 'etkin' : 'yok') : 'desteklenmiyor';
     var st = (window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) ? 'ana ekran uygulaması' : 'tarayıcı';
     var satir = [['Uygulama kodu', APP_SURUM + (APP_SURUM !== A.SURUM ? ' (ayar dosyası ' + A.SURUM + ': eşleşmiyor)' : '')], ['Kazanım listesi', KZ_TANI.idx || 'henüz denenmedi'], ['Kazanım dosyası', KZ_TANI.dosya || 'henüz denenmedi'], ['Son ders eşleme', KZ_TANI.son || 'henüz denenmedi'], ['Çevrimdışı hizmet', sw], ['Çalışma biçimi', st]];
-    return '<details class="kzo"><summary>Tanılama (sorun olursa göster)</summary>' + satir.map(function (x) { return '<div class="kv"><span>' + esc(x[0]) + '</span><b style="font-size:13px;font-weight:600;text-align:right">' + esc(x[1]) + '</b></div>'; }).join('') + '<button class="sbl" id="sbl" type="button">Sorun bildir (mesajı kopyala / paylaş)</button><div class="mut" id="sblm" style="font-size:12.5px;margin-top:6px"></div></details>';
+    return '<p class="mut" style="font-size:15px;line-height:1.5;margin:0">Telefonunun kısa bilgisiyle hazır bir mesaj açılır. Sorunu sonuna yaz, okul idaresine gönder.</p><button class="sbl" id="sbl" type="button">Bunu idareye gönder</button><div class="mut" id="sblm" style="font-size:13px;margin-top:6px"></div><details class="kzo"><summary>Teknik bilgiler</summary>' + satir.map(function (x) { return '<div class="kv"><span>' + esc(x[0]) + '</span><b style="font-size:13px;font-weight:600;text-align:right">' + esc(x[1]) + '</b></div>'; }).join('') + '</details>';
   }
   function ayarTikla(ev) {
     var t = ev.target, b;
@@ -3226,7 +3202,8 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if ((b = t.closest('[data-acd]'))) { var ak = b.getAttribute('data-acd'); AYOP[ak] = !AYOP[ak]; var par = b.parentElement; par.classList.toggle('open', !!AYOP[ak]); b.setAttribute('aria-expanded', !!AYOP[ak]); return; }
     if ((b = t.closest('#sbl'))) { sorunBildir(); return; }
     if (t.closest('#klvac')) { klvAyardan(); return; }
-    if (t.closest('#vpay')) { yedekPaylas('vmsg'); return; }
+    if (t.closest('#vpay')) { yedekDosya('vmsg'); return; }
+if (t.closest('#vgon')) { yedekPaylas('vmsg'); return; }
     if (t.closest('#vkop')) { yedekKopyala('vmsg'); return; }
     if (t.closest('#vger')) { yedektenYukle(); return; }
     if ((b = t.closest('#o_th button'))) { if (b.dataset.v === 'oto') sil(K.tema); else yaz(K.tema, b.dataset.v); tercihUygula(); ayarAc(); return; }
@@ -3237,10 +3214,8 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if ((b = t.closest('[data-kdtg]'))) { if (kdAyar()) yaz(K.kd, '0'); else sil(K.kd); ayarAc(); render(); return; }
     if ((b = t.closest('.tg'))) { var k = b.dataset.k; GIZLE[k] = !GIZLE[k]; yaz(K.gizle, JSON.stringify(GIZLE)); b.classList.toggle('on', !GIZLE[k]); uygulaGizle(); return; }
     if (t.closest('#fin')) { kapat(); return; }
-    if ((b = t.closest('#forget'))) {
-      if (b.getAttribute('data-onay') !== '1') { b.setAttribute('data-onay', '1'); b.textContent = 'Emin misin? Tekrar dokun'; return; }
-      sil(K.okul); sil(K.kod); sil(K.onb); kapat(); TAB = 0; PS = 0; PR = 0; kilitGoster('okul');
-    }
+    if (t.closest('#forget')) { CIKIS = true; ayarAc(); var ck = document.querySelector('.cikis'); if (ck) ck.scrollIntoView({ block: 'center' }); return; }
+  if ((b = t.closest('[data-cik]'))) cikisYap(b.getAttribute('data-cik'), b);
   }
   $('sh').addEventListener('click', ayarTikla); $('t4').addEventListener('click', ayarTikla);
 
@@ -3250,9 +3225,9 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     if (!ed) return;
     var ex = !!id, C = CTX || baglam();
     $('sh').classList.remove('on');
-    $('ns').innerHTML = '<h3>' + (ex ? 'Notu düzenle' : 'Yeni not') + '</h3><div class="stamp" style="margin-top:0" id="nad"></div><textarea id="nt" placeholder="Notunu yaz" maxlength="400"></textarea><h4>Hatırlatma (isteğe bağlı)</h4><div class="dtr"><input type="date" id="nd"><input type="time" id="ntm"></div>'
+    $('ns').innerHTML = '<h3>' + (ex ? 'Notu düzenle' : 'Yeni not') + '</h3><div class="stamp" style="margin-top:0" id="nad"></div><textarea id="nt" placeholder="Notunu yaz" maxlength="400"></textarea><h4>Takvimime ekle (isteğe bağlı)</h4><div class="dtr"><input type="date" id="nd" aria-label="Tarih"><input type="time" id="ntm" aria-label="Saat"></div><p class="ntk">Hatırlatmayı telefonun takvimi yapar. <button class="lk" id="ncal" type="button">Takvime gönder</button></p>'
       + (ed.k ? '<div class="tg' + (ed.w ? ' on' : '') + '" id="nw"><span>Her hafta bu derste</span><i></i></div>' : '')
-      + '<div class="nerr" id="nerr"></div><button class="fin" id="nsave" type="button">Kaydet</button><button class="fin3" id="ncal" type="button">Takvime ekle</button><button class="fin3" id="nshare" type="button">Notlara gönder</button>' + (ex ? '<button class="fin2" id="ndel" type="button">Sil</button>' : '') + '<div class="stamp"><i></i>Yalnız bu telefonda saklanır</div>';
+      + '<div class="nerr" id="nerr"></div><button class="fin" id="nsave" type="button">Kaydet</button><div class="nlk"><button class="lk" id="nshare" type="button">Notu paylaş</button>' + (ex ? '<button class="lk sil" id="ndel" type="button">Sil</button>' : '') + '</div><div class="stamp"><i></i>Yalnız bu telefonda saklanır</div>';
     $('nad').textContent = hucreAdi(C.y, ed.k); $('nt').value = ed.t; $('nd').value = ed.d || ''; $('ntm').value = ed.tm || '';
     var w = $('nw'); if (w) w.onclick = function () { w.classList.toggle('on'); };
     var TK = ex ? 'n:' + ed.id : 'k:' + (ed.k || ''), tas = okuJ(K.taslak, null), ilk = JSON.stringify([ed.t || '', ed.d || '', ed.tm || '']);
@@ -3292,8 +3267,8 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   // ================= BAŞLARKEN, BİLGİLENDİRME, VERİLERİM =================
   // Bilgilendirme metni değişirse BILGI_SURUM artırılır; öğretmen yeni metni bir kez daha onaylar.
   var BILGI_SURUM = 'b2';
-  var BILGI_PILOT = 'Yaşar Doğu Öğretmen, öğretmenlerimizin günlük işlerini kolaylaştırmak ve eğitim-öğretim ortamının kalitesine katkı sağlamak amacıyla hazırlanmış bir pilot uygulamadır. Kusursuzluk iddiası taşımaz; sade ve öğretmen dostu bir yardımcı olmayı hedefler. Henüz eksikleri var ve senin geri bildirimlerinle gelişmeye devam edecek. Hiçbir kâr amacı gütmez, ücretsizdir ve yalnızca okulumuzun öğretmenleri için hazırlanmıştır.';
-  var BILGI_PILOT2 = 'Karşılaştığın sorunları ve önerilerini Ayarlar › Tanılama › Sorun bildir bölümünden iletebilirsin.';
+  var BILGI_PILOT = 'Yaşar Doğu Öğretmen, öğretmenlerimizin günlük işlerini kolaylaştırmak için hazırlandı. Ücretsizdir ve yalnız okulumuzun öğretmenleri içindir. Senin geri bildirimlerinle gelişir.';
+  var BILGI_PILOT2 = 'Karşılaştığın sorunları ve önerilerini Ayarlar › Sorun bildir bölümünden iletebilirsin.';
   var BILGI_MADDE = [
     'Yalnızca okul yönetiminin yayımladığı bilgiler gösterilir: ad-soyad, ders programı, nöbet ve görevlendirmeler, duyurular. Bu bilgiler okulun kendi Google hesabında tutulur ve okul kodu ile kişisel kodunla açılır.',
     'Kodların sunucuda düz metin olarak değil, geri döndürülemeyen şifrelenmiş (karma) biçimde saklanır.',
@@ -3304,7 +3279,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
     'Bağlantı sırasında uygulamayı ve bilgileri sunan hizmetler (GitHub, Google) olağan teknik kayıtları (örneğin IP adresi) tutabilir.'
   ];
   function bilgiHTML() {
-    return '<div class="bl"><h2>Pilot uygulama</h2><p>' + esc(BILGI_PILOT) + '</p><p>' + esc(BILGI_PILOT2) + '</p><h2>Gizlilik ve verilerin</h2><ul>' + BILGI_MADDE.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul></div>';
+    return '<div class="bl"><h2>Bu uygulama</h2><p>' + esc(BILGI_PILOT) + '</p><p>' + esc(BILGI_PILOT2) + '</p><h2>Gizlilik ve verilerin</h2><ul>' + BILGI_MADDE.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul></div>';
   }
   function okudumKaydi() { var o = okuJ(K.okudum, null); return (o && typeof o === 'object' && o.s) ? o : null; }
   function hakkindaHTML() {
@@ -3377,15 +3352,30 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   function tumNotlariGonder() {
     var C = CTX || baglam(), l = NT.slice().sort(function (a, b) { return ((a.d || '9') + (a.tm || '')) > ((b.d || '9') + (b.tm || '')) ? 1 : -1; });
     if (!l.length) return;
-    metniGonder('Notlarım\n\n' + l.map(function (n) { return '• ' + notMetni(n, C).replace(/\n/g, ' · '); }).join('\n'), 'Notlarım', 'bkm', 'Notların kopyalandı. Telefonundaki not uygulamasına yapıştırabilirsin.');
+    metniGonder('Notlarım\n\n' + l.map(function (n) { return '• ' + notMetni(n, C).replace(/\n/g, ' · '); }).join('\n'), 'Notlarım', 'vmsg', 'Notların kopyalandı. Telefonundaki not uygulamasına yapıştırabilirsin.');
   }
   function yedekMetni() { return JSON.stringify({ uyg: 'ydo-ogretmen', v: 1, t: new Date().toISOString(), notlar: NT, islendi: okuJ(K.isl, {}) }); }
-  function yedekPaylas(msgId) {
+  var AYLIK = 30 * 86400000;
+function yedekZaman() { return +oku(K.yedek) || 0; }
+function yedekGerek() { return (NT.length > 0 || Object.keys(okuJ(K.isl, {})).length > 0) && Date.now() - yedekZaman() > AYLIK; }
+function yedekYazi() { var t = yedekZaman(); return t ? 'Son yedek: ' + gunAy(iso(new Date(t))) : 'Henüz yedek alınmadı'; }
+function yedekSatir() {
+  if (!NT.length && !Object.keys(okuJ(K.isl, {})).length) return '<div class="yds"><span>Telefon mu değiştirdin?</span><button type="button" class="lk" id="vgit">Yedekten geri yükle</button></div>';
+  return '<div class="yds' + (yedekGerek() ? ' gerek' : '') + '"><span>' + esc(yedekYazi()) + (yedekGerek() && yedekZaman() ? '. Bir ayı geçti.' : '') + '</span><button type="button" class="lk" id="bk">Yedeği kaydet</button></div><div class="nerr" id="bkm"></div>';
+}
+function yedekDosya(msgId) { // tek dokunuş: not ve işaretler dosya olarak telefona iner
+  try {
+    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([yedekMetni()], { type: 'text/plain' })), ad = 'ogretmen-yedek-' + iso(new Date()) + '.txt';
+    a.href = u; a.download = ad; document.body.appendChild(a); a.click(); a.parentNode.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    yaz(K.yedek, String(Date.now())); render(); mesajYaz(msgId, 'Yedek dosyası telefonuna indi: ' + ad, 1);
+  } catch (e) { mesajYaz(msgId, 'Dosya kaydedilemedi. Ayarlar › Verilerim bölümünden metin olarak kopyalayabilirsin.', 0); }
+}
+function yedekPaylas(msgId) {
     metniGonder(yedekMetni(), 'Yaşar Doğu Öğretmen yedeği', msgId, 'Yedek kopyalandı. Bir yere yapıştırıp sakla (örneğin WhatsApp’ta kendine gönder).');
   }
   function yedekKopyala(msgId) { kopyala(yedekMetni(), msgId, 'Yedek kopyalandı. Bir yere yapıştırıp sakla (örneğin WhatsApp’ta kendine gönder).'); }
-  function yedektenYukle() {
-    var ta = $('vyap'), s = (ta && ta.value) || '', a = s.indexOf('{'), b = s.lastIndexOf('}'), o = null;
+  function yedektenYukle(dosya) {
+var ta = $('vyap'), s = dosya || (ta && ta.value) || '', a = s.indexOf('{'), b = s.lastIndexOf('}'), o = null;
     if (!s.trim()) return mesajYaz('vmsg', 'Önce yedeği kutuya yapıştır.', 0);
     try { if (a < 0 || b <= a) throw 0; o = JSON.parse(s.slice(a, b + 1)); } catch (e) { return mesajYaz('vmsg', 'Yedek okunamadı. Yedeğin tamamını yapıştırdığından emin ol.', 0); }
     if (!o || o.uyg !== 'ydo-ogretmen' || !Array.isArray(o.notlar)) return mesajYaz('vmsg', 'Bu metin bir yedek gibi görünmüyor.', 0);
@@ -3408,12 +3398,16 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
   function verilerimHTML() {
     var ni = Object.keys(okuJ(K.isl, {})).length;
     setTimeout(function () { kalicilikIste(); }, 0);
-    return '<p class="mut" style="font-size:14px;line-height:1.5;margin:0 0 6px">Notların ve “işlendi” işaretlerin yalnızca bu telefonda saklanır. Telefonu değiştirirsen, tarayıcı verilerini temizlersen ya da uygulamayı kaldırırsan kaybolur.</p>'
-      + '<div class="kv"><span>Notlar</span><b>' + NT.length + '</b></div><div class="kv"><span>“İşlendi” işaretleri</span><b>' + ni + '</b></div><div class="kv"><span>Kalıcı depolama</span><b id="vkal">' + esc(kalicilikYazi()) + '</b></div>'
-      + '<p class="mut" style="font-size:13px;line-height:1.5;margin:8px 0 0">Kalıcı depolama etkinse tarayıcı bu verileri kendiliğinden silmez. Yine de ara sıra yedek almanı öneririz.</p>'
-      + '<button class="fin3" id="vpay" type="button">Yedeği gönder / paylaş</button><button class="fin3" id="vkop" type="button">Yedeği kopyala</button>'
-      + '<textarea class="vta" id="vyap" placeholder="Geri yüklemek için yedeği buraya yapıştır" rows="3"></textarea><button class="fin3" id="vger" type="button">Yedekten geri yükle</button><div class="nerr" id="vmsg" style="min-height:18px"></div>';
+    return '<p class="mut" style="font-size:15px;line-height:1.5;margin:0 0 6px">Notların ve “işlendi” işaretlerin yalnız bu telefonda durur. Telefon değişirse ya da uygulama kaldırılırsa kaybolur; ayda bir yedek al.</p>'
+      + '<div class="kv"><span>Notlar</span><b>' + NT.length + '</b></div><div class="kv"><span>“İşlendi” işaretleri</span><b>' + ni + '</b></div><div class="kv"><span>Yedek</span><b>' + esc(yedekYazi()) + '</b></div>'
+      + '<button class="fin3" id="vpay" type="button">Yedeği dosya olarak kaydet</button><label class="fin3 dosya">Yedek dosyasından geri yükle<input type="file" id="vdos" accept=".txt,.json,text/plain,application/json"></label><div class="nerr" id="vmsg" style="min-height:18px"></div>'
+      + '<details class="kzo"><summary>Diğer yollar</summary><button class="lk" id="vgon" type="button">Yedeği mesajla gönder</button><br><button class="lk" id="vkop" type="button">Yedeği metin olarak kopyala</button>' + (NT.length ? '<br><button class="lk" id="nall" type="button">Notlarımı düz yazı olarak gönder</button>' : '') + '<textarea class="vta" id="vyap" placeholder="Metin yedeğini buraya yapıştır" rows="3"></textarea><button class="fin3" id="vger" type="button">Yapıştırdığım yedeği yükle</button><div class="kv"><span>Tarayıcının verileri koruması</span><b id="vkal">' + esc(kalicilikYazi()) + '</b></div></details>';
   }
+  document.addEventListener('change', function (e) {
+    var d = e.target; if (!d || d.id !== 'vdos' || !d.files || !d.files[0]) return;
+    if (d.files[0].size > 3000000) { mesajYaz('vmsg', 'Bu dosya bir yedek gibi görünmüyor.', 0); d.value = ''; return; }
+    var r = new FileReader(); r.onload = function () { yedektenYukle(String(r.result || ' ')); }; r.onerror = function () { mesajYaz('vmsg', 'Dosya okunamadı.', 0); }; r.readAsText(d.files[0]); d.value = '';
+  });
 
   // ================= KİLİT EKRANI =================
   function kilitGoster(adim, okulKodu, ilkMesaj) {
@@ -3458,7 +3452,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
         return kilitGoster('okul', '', j.hata === 'giris' ? MESAJ.okul : (MESAJ[j.hata] || MESAJ.sunucu));
       }
       if (j.ok && (j.yayinDurumu === 'acik' || j.yayinDurumu === 'durduruldu')) {
-        yaz(K.okul, kilit.okul); yaz(K.kod, deger); yaz(K.onb, JSON.stringify({ t: Date.now(), y: j })); sonYenileme = Date.now();
+        yaz(K.okul, kilit.okul); yaz(K.kod, deger); yaz(K.onb, JSON.stringify({ t: Date.now(), y: j })); sahipGiris(j); sonYenileme = Date.now();
         kilit = null; $('lock').className = 'lock'; $('lock').textContent = ''; TAB = 0; PS = 0; WK = 0; setTimeout(kalicilikIste, 1500); return render();
       }
       if (j.hata === 'giris') return kilitGoster('kod', kilit.okul, MESAJ.kod);
@@ -3485,7 +3479,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
       if (j.ok && (j.yayinDurumu === 'acik' || j.yayinDurumu === 'durduruldu')) {
         var onceki = onbellek();
         if (!j.kisi && onceki && onceki.y && onceki.y.kisi) { j.kisi = onceki.y.kisi; j.okul = onceki.y.okul; }
-        yaz(K.onb, JSON.stringify({ t: Date.now(), y: j })); durum.ag = 'ok';
+        yaz(K.onb, JSON.stringify({ t: Date.now(), y: j })); sahipYaz(j); durum.ag = 'ok';
       } else if (j.hata === 'giris') {
         sil(K.okul); sil(K.kod); sil(K.onb); return kilitGoster('okul', '', MESAJ.gecersiz);
       } else if (j.hata === 'bekle') durum.ag = 'bekle'; else durum.ag = 'cevrimdisi';
@@ -3548,7 +3542,7 @@ function skLocal(now){ const t=new Date(now.getTime()+SK_TZ*3600000); return {y:
 
   // ================= BAŞLAT =================
   tercihUygula(); kzIndeks();
-  function basla() { if (oku(K.okul) && oku(K.kod)) { acilisUygula(); render(); yenile(false); setTimeout(kalicilikIste, 4000); } else kilitGoster('okul'); }
+  function basla() { if (oku(K.okul) && oku(K.kod)) { sahipYaz(Y()); acilisUygula(); render(); yenile(false); setTimeout(kalicilikIste, 4000); } else kilitGoster('okul'); }
   kapiGec(basla);
   (function () { var s = document.getElementById('spl'); if (!s) return; var bekle = Math.max(0, 900 - (Date.now() - (window.__splT || Date.now()))); setTimeout(function () { s.classList.add('bit'); setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 700); }, bekle); })();
   // Ayar dosyası ile uygulama dosyası farklı sürümdeyse (önbellekte eski dosya kalmış): önbellek günde en çok bir kez temizlenip yeniden yüklenir.
