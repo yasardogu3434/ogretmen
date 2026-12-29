@@ -844,6 +844,7 @@ button,[data-dt],[data-n],[data-c],.shd,.cov,.dtd{touch-action:manipulation}
 /* ===== 0.15.0 ===== */
 /* Siyah tema (AMOLED): Gece'den ayrı seçenek; yalnız değişkenleri koyulaştırır */
 :root[data-th=dark][data-bk]{--paper:#000;--surf:#0A0B10;--line:#1B2133;--ink:#101C3A;--tx:#EAEEF8;--mut:#97A2BA;--goldsoft:#2E2711}
+:root[data-th=dark][data-bk][data-ac=mavi]{--goldsoft:#12283F} :root[data-th=dark][data-bk][data-ac=yesil]{--goldsoft:#102E24} :root[data-th=dark][data-bk][data-ac=mor]{--goldsoft:#221E42} :root[data-th=dark][data-bk][data-ac=kirmizi]{--goldsoft:#351C1B}
 :root[data-th=dark][data-bk] .cek{background:#07090F}
 :root[data-th=dark][data-bk] .lock{background:radial-gradient(120% 70% at 50% 6%,#10192E 0,#070B16 55%,#000 100%)}
 /* Kademe noktası */
@@ -1101,15 +1102,15 @@ nav button{min-width:0}
 :root[data-ac=kirmizi]{--abg:#C23E30;--atx:#fff;--ginkt:#B8392B}
 @media(prefers-color-scheme:dark){
 :root:not([data-th=light]){--ginkt:#E3B04B;--goldt:#E3B04B}
-:root:not([data-th=light])[data-ac=mavi]{--ginkt:#7DBBF5}
-:root:not([data-th=light])[data-ac=yesil]{--ginkt:#55CFA2}
-:root:not([data-th=light])[data-ac=mor]{--ginkt:#B5A3FF}
-:root:not([data-th=light])[data-ac=kirmizi]{--ginkt:#F08A80}}
+:root:not([data-th=light])[data-ac=mavi]{--ginkt:#7DBBF5;--goldt:#7DBBF5}
+:root:not([data-th=light])[data-ac=yesil]{--ginkt:#55CFA2;--goldt:#55CFA2}
+:root:not([data-th=light])[data-ac=mor]{--ginkt:#B5A3FF;--goldt:#B5A3FF}
+:root:not([data-th=light])[data-ac=kirmizi]{--ginkt:#F08A80;--goldt:#F08A80}}
 :root[data-th=dark]{--ginkt:#E3B04B;--goldt:#E3B04B}
-:root[data-th=dark][data-ac=mavi]{--ginkt:#7DBBF5}
-:root[data-th=dark][data-ac=yesil]{--ginkt:#55CFA2}
-:root[data-th=dark][data-ac=mor]{--ginkt:#B5A3FF}
-:root[data-th=dark][data-ac=kirmizi]{--ginkt:#F08A80}
+:root[data-th=dark][data-ac=mavi]{--ginkt:#7DBBF5;--goldt:#7DBBF5}
+:root[data-th=dark][data-ac=yesil]{--ginkt:#55CFA2;--goldt:#55CFA2}
+:root[data-th=dark][data-ac=mor]{--ginkt:#B5A3FF;--goldt:#B5A3FF}
+:root[data-th=dark][data-ac=kirmizi]{--ginkt:#F08A80;--goldt:#F08A80}
 /* Mevcut program / Yeni program seçici (Programım, Okul programı, Şube programı): açık zeminde okunur */
 #pgt{gap:22px}
 #pgt button{color:color-mix(in srgb,var(--tx) 72%,var(--paper));font-weight:600;border-bottom-width:3px}
